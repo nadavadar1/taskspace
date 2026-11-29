@@ -3,12 +3,14 @@ import { addDays, todayISO } from "./dates";
 import type { Task } from "./types";
 
 /**
- * "לצאת לפאדל", "להתארגן ל...", or something at a set time that is not a to-do verb ("פאדל" 07:30, "דיון" 11:00):
- * a moment in the day, not work to sit down to, so it stays out of focus mode.
+ * Not work to sit down to, so it stays out of focus mode: a reminder ("לא לשכוח", "להביא"), a logistics step
+ * ("לצאת לפאדל"), or something at a set time that is not a to-do verb ("פאדל" 07:30, "דיון" 11:00).
+ * The wording is only a guess: the user's own choice (task.focus) always wins.
  */
-export function isMoment(t: Pick<Task, "title" | "due_time">): boolean {
+export function isMoment(t: Pick<Task, "title" | "due_time" | "focus">): boolean {
+  if (typeof t.focus === "boolean") return !t.focus;
   const title = t.title.trim();
-  return /^(לצאת|להתארגן|לאכול|להכין ציוד|לוודא שאני מוכן|לנסוע|לאסוף)/.test(title) || (!!t.due_time && !/^ל/.test(title));
+  return /^(לא לשכוח|לזכור|תזכורת|להזכיר|להביא|לקחת|לארוז|לצאת|להתארגן|לאכול|להכין ציוד|לוודא שאני מוכן|לנסוע|לאסוף)/.test(title) || (!!t.due_time && !/^ל/.test(title));
 }
 
 const dueKey = (t: Task) => `${t.due_date ?? "9999-99-99"} ${t.due_time ?? "99:99"}`;

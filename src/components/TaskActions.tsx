@@ -80,6 +80,16 @@ export function TaskActionsSheet() {
           </button>
         )}
 
+        {!isClosed(task.status) && !isEvent && (
+          <button
+            onClick={() => apply({ focus: isMoment(task) }, isMoment(task) ? "תופיע בפוקוס" : "לא תופיע יותר בפוקוס")}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3 text-sm font-bold text-slate-600 active:bg-slate-50"
+          >
+            <Target size={17} />
+            {isMoment(task) ? "להציע בפוקוס" : "לא לפוקוס"}
+          </button>
+        )}
+
         {!isEvent && !isClosed(task.status) && (
           <button
             onClick={() =>

@@ -32,6 +32,8 @@ export interface Task {
   end_time: string | null;
   /** minutes before due_time to leave (padel, a doctor); null = nothing to travel to */
   leave_min: number | null;
+  /** the user's own choice for focus mode; null = decided by isMoment() */
+  focus: boolean | null;
   /** Why the task wasn't done / can't be done. Only meaningful (and required) when status is "not_done". */
   status_note: string;
   /** Small steps, in order. */
