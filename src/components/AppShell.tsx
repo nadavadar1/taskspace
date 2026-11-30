@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ClipboardList,
   Home,
+  KeyRound,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -33,6 +34,7 @@ import { QuickAdd } from "./QuickAdd";
 import { TaskActionsSheet } from "./TaskActions";
 import { PasteTasks } from "./PasteTasks";
 import { CheckIn } from "./CheckIn";
+import { HelperSheet } from "./HelperSheet";
 import { WallpaperSheet } from "./WallpaperSheet";
 import { CalendarSyncSheet } from "./CalendarSyncSheet";
 
@@ -91,6 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const [calSyncOpen, setCalSyncOpen] = useState(false);
+  const [helperOpen, setHelperOpen] = useState(false);
   const [theme, setTheme] = useTheme();
 
   // the tab strip scrolls sideways: keep the current tab in view
@@ -223,6 +226,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MoreHorizontal size={20} />
           </button>
           <button
+            onClick={() => setHelperOpen(true)}
+            title="גישה לעוזר (Instinct)"
+            aria-label="גישה לעוזר (Instinct)"
+            className="hidden shrink-0 rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-ink sm:block"
+          >
+            <KeyRound size={17} />
+          </button>
+          <button
             onClick={logout}
             title="יציאה"
             aria-label="יציאה"
@@ -349,6 +360,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           />
           <MenuRow
+            icon={<KeyRound size={19} className="text-emerald-600" />}
+            label="גישה לעוזר (Instinct)"
+            onClick={() => {
+              setMenuOpen(false);
+              setHelperOpen(true);
+            }}
+          />
+          <MenuRow
             icon={<CalendarDays size={19} className="text-sky-600" />}
             label="היומן של מרחב באייפון"
             onClick={() => {
@@ -361,6 +380,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
       {wallpaperOpen && <WallpaperSheet open onClose={() => setWallpaperOpen(false)} />}
       {calSyncOpen && <CalendarSyncSheet open onClose={() => setCalSyncOpen(false)} />}
+      {helperOpen && <HelperSheet open onClose={() => setHelperOpen(false)} />}
 
       <Modal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} title="משימה חדשה">
         <QuickAdd autoFocus spaceId={currentSpace?.id} onAdded={() => setQuickAddOpen(false)} />
