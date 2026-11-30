@@ -56,3 +56,25 @@ export async function isAuthed(): Promise<boolean> {
   if (Number(exp) < Date.now()) return false;
   return safeEqual(mac, sign(exp));
 }
+
+/* ---- the outside assistant's own session: a different cookie, sent only to /helper, never valid for the app ---- */
+
+const HELPER_COOKIE = "ts_helper";
+const HELPER_MAX_AGE = 60 * 60 * 24;
+
+export async function startHelperSession(hash: string): Promise<void> {
+  const exp = String(Date.now() + HELPER_MAX_AGE * 1000);
+  (await cookies()).set(HELPER_COOKIE, `${exp}.${sign(`helper:${exp}:${hash}`)}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/helper",
+    maxAge: HELPER_MAX_AGE,
+  });
+}
+
+export async function isHelper(hash: string): Promise<boolean> {
+  if (!secret()) return false;
+  const [exp, mac] = ((await cookies()).get(HELPER_COOKIE)?.value ?? "").split(".");
+  return !!exp && !!mac && Number(exp) > Date.now() && safeEqual(mac, sign(`helper:${exp}:${hash}`));
+}
