@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Pause, Pencil, Play, RotateCcw, SkipForward, Target } from "lucide-react";
 import { useData } from "./DataProvider";
 import { ChecklistEditor } from "./Checklist";
-import { DueLabel, TaskExtras } from "./TaskCard";
+import { DueLabel, NotFocusButton, TaskExtras } from "./TaskCard";
 import { PriorityBadge, ProgressRing, StatusIcon, cn, useMounted } from "./ui";
 import { focusQueue } from "@/lib/focus";
 import type { Task } from "@/lib/types";
@@ -311,6 +311,11 @@ function FocusInner() {
               <SkipForward size={18} /> לא עכשיו
             </button>
           </div>
+          <NotFocusButton
+            task={current}
+            onDone={() => reset()}
+            className="mx-auto mt-3 flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-muted transition hover:bg-slate-100 active:scale-95"
+          />
         </div>
       </section>
 

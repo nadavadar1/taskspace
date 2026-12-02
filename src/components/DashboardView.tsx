@@ -7,7 +7,7 @@ import { useData } from "./DataProvider";
 import { CalendarView } from "./CalendarView";
 import { TaskRow } from "./TaskRow";
 import { QuickAdd } from "./QuickAdd";
-import { DueLabel, TaskExtras } from "./TaskCard";
+import { DueLabel, NotFocusButton, TaskExtras } from "./TaskCard";
 import { ChecklistProgressBar } from "./Checklist";
 import { PriorityBadge, ProgressRing, cn, useLocalChoice, useMounted } from "./ui";
 import { completionStreak, focusQueue, isMoment } from "@/lib/focus";
@@ -402,6 +402,9 @@ function NextUpCard({
           <Check size={15} />
           סיימתי
         </button>
+        {!isMoment(task) && (
+          <NotFocusButton task={task} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-muted transition hover:bg-slate-100 active:scale-95" />
+        )}
       </div>
     </section>
   );

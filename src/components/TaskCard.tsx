@@ -1,6 +1,7 @@
 "use client";
 
-import { Flag, ListChecks, Repeat } from "lucide-react";
+import { Flag, ListChecks, Repeat, Target } from "lucide-react";
+import { useData } from "./DataProvider";
 import { recurrenceLabel } from "@/lib/recurrence";
 import { PRIORITY_MAP, isClosed } from "@/lib/constants";
 import { relativeLabel, shiftTime } from "@/lib/dates";
@@ -26,6 +27,28 @@ export function DueLabel({ task, today, className }: { task: Task; today: string
 }
 
 /** Small badges: how many steps are ticked, and whether the task repeats. */
+/** One tap, for good: the task stays in its lists but focus mode and the "עכשיו" card stop offering it. */
+export function NotFocusButton({ task, onDone, className }: { task: Task; onDone?: () => void; className?: string }) {
+  const { patchTask, toast } = useData();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const was = task.focus;
+        void patchTask(task.id, { focus: false });
+        onDone?.();
+        toast("לא תופיע יותר בפוקוס. נשארת ברשימות", {
+          action: { label: "ביטול", run: () => void patchTask(task.id, { focus: was }) },
+        });
+      }}
+      className={className}
+    >
+      <Target size={15} />
+      לא לפוקוס
+    </button>
+  );
+}
+
 export function TaskExtras({ task }: { task: Task }) {
   const total = task.checklist.length;
   const done = task.checklist.filter((i) => i.done).length;

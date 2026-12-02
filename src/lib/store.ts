@@ -7,7 +7,7 @@ import type { ChecklistItem, Priority, Recurrence, Settings, Space, Status, Task
 
 const TASK_COLS = `id, space_id, title, description, priority, status,
   to_char(due_date, 'YYYY-MM-DD') as due_date, to_char(due_time, 'HH24:MI') as due_time,
-  to_char(end_time, 'HH24:MI') as end_time, leave_min, status_note, checklist, recurrence, recurrence_n, is_event, position, created_at, completed_at`;
+  to_char(end_time, 'HH24:MI') as end_time, leave_min, focus, status_note, checklist, recurrence, recurrence_n, is_event, position, created_at, completed_at`;
 
 function mapTask(r: Record<string, unknown>): Task {
   return {
@@ -21,6 +21,7 @@ function mapTask(r: Record<string, unknown>): Task {
     due_time: (r.due_time as string | null) ?? null,
     end_time: (r.end_time as string | null) ?? null,
     leave_min: (r.leave_min as number | null) ?? null,
+    focus: (r.focus as boolean | null) ?? null,
     status_note: (r.status_note as string | null) ?? "",
     checklist: sanitizeChecklist(r.checklist),
     recurrence: isRecurrence(r.recurrence) ? r.recurrence : "none",
@@ -119,6 +120,7 @@ export interface TaskInput {
   due_time?: string | null;
   end_time?: string | null;
   leave_min?: number | null;
+  focus?: boolean | null;
   status_note?: string;
   checklist?: unknown;
   recurrence?: string;
@@ -158,8 +160,8 @@ export async function createTask(input: TaskInput): Promise<Task> {
   }
   const rows = await db.unsafe(
     `insert into ts_tasks (space_id, title, description, priority, status, due_date, due_time, position, status_note,
-                           checklist, recurrence, recurrence_n, is_event, end_time, leave_min, completed_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15, ${status === "done" ? "now()" : "null"})
+                           checklist, recurrence, recurrence_n, is_event, end_time, leave_min, focus, completed_at)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16, ${status === "done" ? "now()" : "null"})
      returning ${TASK_COLS}`,
     [
       input.space_id,
@@ -177,12 +179,14 @@ export async function createTask(input: TaskInput): Promise<Task> {
       input.is_event === true,
       endTime,
       leaveMin,
+      input.focus ?? null,
     ] as never[],
   );
   return mapTask(rows[0]);
 }
 
 export interface TaskPatch {
+  focus?: boolean | null;
   space_id?: number;
   title?: string;
   description?: string;
@@ -269,6 +273,7 @@ export async function updateTaskFull(id: number, patch: TaskPatch): Promise<{ ta
   if ((patch.end_time === null || isHHMM(patch.end_time)) && patch.due_date !== null && patch.due_time !== null) {
     push("end_time", patch.end_time);
   }
+  if (patch.focus !== undefined) push("focus", patch.focus);
   if (patch.leave_min !== undefined) {
     push("leave_min", cleanLeave(patch.leave_min));
   }
@@ -324,6 +329,7 @@ async function spawnNext(done: Task, reminder: ReminderSnapshot | null): Promise
     due_time: done.due_time,
     end_time: done.end_time,
     leave_min: done.leave_min,
+    focus: done.focus,
     checklist: done.checklist.map((i: ChecklistItem) => ({ ...i, done: false })),
     recurrence: done.recurrence,
     recurrence_n: done.recurrence_n,
