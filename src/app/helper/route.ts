@@ -1,5 +1,5 @@
 import { isHelper, startHelperSession } from "@/lib/auth";
-import { isOpenTask, isRoutine } from "@/lib/constants";
+import { isClosed, isOpenTask, isRoutine } from "@/lib/constants";
 import { addDays, formatLong, isHHMM, isISO, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
 import { planPrep } from "@/lib/event-prep";
 import { HELPER_DAILY_LIMIT, HELPER_USER, addHelperLog, helperAccess, helperLog, helperPasswordOk } from "@/lib/helper";
@@ -80,7 +80,7 @@ function taskItem(t: Task, space: string, today: string): string {
         `<label>תאריך <input name="date" size="10" value="${t.due_date ?? ""}" placeholder="YYYY-MM-DD"></label> <label>שעה <input name="time" size="5" value="${t.due_time ?? ""}" placeholder="HH:MM"></label> `,
       );
   return `<li><b>${esc(t.title)}</b>
-<div class="m">משימה ${t.id} · ${esc(space)} · ${when}${leave}${t.status === "on_hold" ? " · מחכה לתשובה" : ""}</div>
+<div class="m">משימה ${t.id} · ${esc(space)} · ${when}${leave}${t.status === "on_hold" ? " · מחכה לתשובה" : ""}${t.status === "in_progress" ? " · בתהליך" : ""}</div>
 ${t.description ? `<div>${esc(t.description)}</div>` : ""}${steps ? `<div class="m">צעדים: ${steps}</div>` : ""}${actions}</li>`;
 }
 
@@ -96,14 +96,26 @@ export async function GET(req: Request): Promise<Response> {
   const shown = tasks
     .filter((t) => isOpenTask(t) || (t.is_event && !!t.due_date && t.due_date >= today))
     .sort((a, b) => order(a).localeCompare(order(b)));
+  // what was started and left hanging comes first, so the morning summary does not lose it among dated tasks
+  const started = shown.filter((t) => t.status === "in_progress");
+  const rest = shown.filter((t) => t.status !== "in_progress");
   const groups: [string, Task[]][] = [
-    ["באיחור", shown.filter((t) => t.due_date && t.due_date < today)],
-    ["היום", shown.filter((t) => t.due_date === today)],
-    ["מחר", shown.filter((t) => t.due_date === tomorrow)],
-    ["השבוע הקרוב", shown.filter((t) => t.due_date && t.due_date > tomorrow && t.due_date <= week)],
-    ["בהמשך", shown.filter((t) => t.due_date && t.due_date > week)],
-    ["בלי תאריך", shown.filter((t) => !t.due_date)],
+    ["בתהליך (התחלתי ולא סיימתי)", started],
+    ["באיחור", rest.filter((t) => t.due_date && t.due_date < today)],
+    ["היום", rest.filter((t) => t.due_date === today)],
+    ["מחר", rest.filter((t) => t.due_date === tomorrow)],
+    ["השבוע הקרוב", rest.filter((t) => t.due_date && t.due_date > tomorrow && t.due_date <= week)],
+    ["בהמשך", rest.filter((t) => t.due_date && t.due_date > week)],
+    ["בלי תאריך", rest.filter((t) => !t.due_date)],
   ];
+  // each routine repeats daily: dated after today means today's round is already done
+  const routines = tasks
+    .filter((t) => isRoutine(t) && !isClosed(t.status))
+    .map((t) => {
+      const doneNow = !!t.due_date && t.due_date > today;
+      const steps = t.checklist.map((x) => esc(x.text)).join(", ");
+      return `<li><b>${esc(t.title)}</b> <span class="m">משימה ${t.id}</span>${steps ? `<div class="m">צעדים: ${steps}</div>` : ""}${doneNow ? `<div class="m">✓ הושלמה להיום</div>` : button("done", t, "בוצע להיום")}</li>`;
+    });
   const closed = tasks.filter((t) => doneToday(t, today));
   const messages: Record<string, string> = {
     ok: `בוצע. ${log[0]?.text ?? ""}`,
@@ -122,12 +134,13 @@ ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ""}
 <button type="submit">להוסיף</button></form>
 <p class="m">המרחבים: ${spaces.map((s) => esc(s.name)).join(", ")}. אפשר לכתוב #מרחב בסוף השורה. שעה כותבים 16:00, וטווח 20:00-21:30.</p>
 ${groups.map(([g, l]) => list(g, l.map((t) => taskItem(t, name.get(t.space_id) ?? "", today)))).join("")}
+${list("רוטינות קבועות (כל יום)", routines)}
 ${list("בוצע היום", closed.map((t) => `<li>✓ ${esc(t.title)} <span class="m">משימה ${t.id}</span>${t.recurrence === "none" ? button("reopen", t, "לפתוח שוב") : ""}</li>`))}`);
 }
 
 async function addTasks(text: string, spaces: Space[], tasks: Task[]): Promise<void> {
   const today = todayISO();
-  const fallback = spaces.find((s) => s.name === "בית") ?? spaces[0];
+  const fallback = spaces.find((s) => s.name === "אישי") ?? spaces[0];
   for (const piece of sortMessage(text, spaces, tasks).slice(0, MAX_ADD)) {
     const p = parseQuickTask(piece.title, { today, spaces });
     const plan = p.due_date && p.due_time ? planPrep(p.title, p.note, p.due_date, p.due_time, today, nowHHMM()) : null;
@@ -189,7 +202,8 @@ export async function POST(req: Request): Promise<Response> {
   const task = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getTask(id) : null;
   if (!task) return back("no");
 
-  if (action === "done" && isOpenTask(task)) {
+  const routine = isRoutine(task) && !isClosed(task.status) && !task.is_event;
+  if (action === "done" && (isOpenTask(task) || (routine && !!task.due_date && task.due_date <= today))) {
     await updateTask(id, { status: "done" });
     await addHelperLog(`סומנה כבוצעה: ${task.title}`);
     return back("ok");
