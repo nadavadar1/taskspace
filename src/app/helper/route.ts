@@ -1,12 +1,12 @@
 import { isHelper, startHelperSession } from "@/lib/auth";
-import { isClosed, isOpenTask, isRoutine } from "@/lib/constants";
+import { isClosed, isLesson, isOpenTask, isRoutine } from "@/lib/constants";
 import { addDays, formatLong, isHHMM, isISO, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
 import { planPrep } from "@/lib/event-prep";
 import { HELPER_DAILY_LIMIT, HELPER_USER, addHelperLog, helperAccess, helperLog, helperPasswordOk } from "@/lib/helper";
 import { parseQuickTask } from "@/lib/quick-parse";
 import { newChecklistId } from "@/lib/recurrence";
 import { sortMessage } from "@/lib/sort-message";
-import { createTask, getTask, listSpaces, listTasks, updateTask } from "@/lib/store";
+import { createTask, getStudyCourses, getTask, listSpaces, listTasks, updateTask } from "@/lib/store";
 import type { Space, Task } from "@/lib/types";
 
 /**
@@ -90,7 +90,7 @@ export async function GET(req: Request): Promise<Response> {
   const today = todayISO();
   const tomorrow = addDays(today, 1);
   const week = addDays(today, 7);
-  const [spaces, tasks, log] = await Promise.all([listSpaces(), listTasks(), helperLog()]);
+  const [spaces, tasks, log, courses] = await Promise.all([listSpaces(), listTasks(), helperLog(), getStudyCourses()]);
   const name = new Map(spaces.map((s) => [s.id, s.name]));
   const order = (t: Task) => `${t.due_date ?? "9"} ${t.due_time ?? "99"}`;
   const shown = tasks
@@ -133,6 +133,7 @@ ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ""}
 <label>שורה לכל משימה, למשל: לקנות מתנה לאמא עד יום חמישי<br><textarea name="text" rows="3" maxlength="2000" required></textarea></label>
 <button type="submit">להוסיף</button></form>
 <p class="m">המרחבים: ${spaces.map((s) => esc(s.name)).join(", ")}. אפשר לכתוב #מרחב בסוף השורה. שעה כותבים 16:00, וטווח 20:00-21:30.</p>
+${courses.length ? `<p class="m">הקורסים: ${courses.map(esc).join(" · ")}. מטלה: "שם הקורס המלא – המטלה" עם תאריך הגשה, #לימודים. שיעור עם שעה ב-#לימודים נשמר כאירוע ולא נשלח ליומן של האייפון (שם יש את יומן המכללה).</p>` : ""}
 ${groups.map(([g, l]) => list(g, l.map((t) => taskItem(t, name.get(t.space_id) ?? "", today)))).join("")}
 ${list("רוטינות קבועות (כל יום)", routines)}
 ${list("בוצע היום", closed.map((t) => `<li>✓ ${esc(t.title)} <span class="m">משימה ${t.id}</span>${t.recurrence === "none" ? button("reopen", t, "לפתוח שוב") : ""}</li>`))}`);
@@ -145,7 +146,9 @@ async function addTasks(text: string, spaces: Space[], tasks: Task[]): Promise<v
     const p = parseQuickTask(piece.title, { today, spaces });
     const plan = p.due_date && p.due_time ? planPrep(p.title, p.note, p.due_date, p.due_time, today, nowHHMM()) : null;
     const space = spaces.find((s) => s.id === (p.space_id ?? piece.space_id)) ?? fallback;
+    const lesson = isLesson(p, space.name);
     const t = await createTask({
+      is_event: lesson,
       space_id: space.id,
       title: p.title,
       description: [piece.description, p.note].filter(Boolean).join("\n"),
@@ -153,9 +156,9 @@ async function addTasks(text: string, spaces: Space[], tasks: Task[]): Promise<v
       due_date: p.due_date,
       due_time: p.due_time,
       end_time: p.end_time,
-      leave_min: plan?.leave ?? null,
-      checklist: (plan?.steps ?? []).map((s) => ({ id: newChecklistId(), text: s, done: false })),
-      recurrence: p.recurrence,
+      leave_min: lesson ? null : (plan?.leave ?? null),
+      checklist: lesson ? [] : (plan?.steps ?? []).map((s) => ({ id: newChecklistId(), text: s, done: false })),
+      recurrence: lesson ? "none" : p.recurrence,
       recurrence_n: p.recurrence_n,
     });
     await addHelperLog(`נוספה: ${t.title} (${[space.name, t.due_date, t.due_time].filter(Boolean).join(", ")})`);

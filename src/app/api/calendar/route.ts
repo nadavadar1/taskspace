@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { isLesson } from "@/lib/constants";
 import { addDays, todayISO, zonedToUtcISO } from "@/lib/dates";
 import { listSpaces, listTasks, wallpaperKey } from "@/lib/store";
 import type { Task } from "@/lib/types";
@@ -53,7 +54,13 @@ export async function GET(req: Request) {
   const [tasks, spaces] = await Promise.all([listTasks(), listSpaces()]);
   const names = new Map(spaces.map((s) => [s.id, s.name]));
   const shown = tasks.filter(
-    (t) => t.due_date && t.due_date >= from && t.due_date <= to && (t.due_time || t.is_event) && t.status !== "not_done",
+    (t) =>
+      t.due_date &&
+      t.due_date >= from &&
+      t.due_date <= to &&
+      (t.due_time || t.is_event) &&
+      t.status !== "not_done" &&
+      !(t.is_event && isLesson(t, names.get(t.space_id) ?? "")),
   );
 
   const lines = [
