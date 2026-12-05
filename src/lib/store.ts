@@ -455,7 +455,7 @@ export async function claimTimedNudges(ahead = 10): Promise<Pick<Task, "id" | "t
     `update ts_tasks t set nudged_for = $1::text || ' ' || to_char(t.due_time, 'HH24:MI')
      where t.due_date = $4::date and t.due_time is not null
        and (t.due_time - make_interval(mins => coalesce(t.leave_min, 0))) between $2::time and $3::time
-       and t.status not in ('done', 'not_done') and not t.is_event
+       and t.status not in ('done', 'not_done')
        and t.nudged_for is distinct from ($1::text || ' ' || to_char(t.due_time, 'HH24:MI'))
        and not exists (select 1 from ts_reminders r where r.task_id = t.id and r.enabled)
      returning t.id, t.title, t.description, t.space_id, to_char(t.due_time, 'HH24:MI') as due_time, t.leave_min`,

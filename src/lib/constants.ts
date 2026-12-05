@@ -28,6 +28,16 @@ export function isRoutine(t: { title: string }): boolean {
   return /רוטינ/.test(t.title);
 }
 
+/**
+ * A class in "לימודים": timed, and not a to-do ("ללמוד ל..."). It is kept as an event, so the app, the week strip and
+ * the assistant see it and it never goes overdue, but it is left out of the iPhone feed: the college's own calendar
+ * already has it. Exams stay in the feed.
+ * shortcut: recognised by space name and wording; add a real flag if another calendar gets synced the same way.
+ */
+export function isLesson(t: { title: string; due_time: string | null }, spaceName: string): boolean {
+  return spaceName === "לימודים" && !!t.due_time && !/^ל/.test(t.title.trim()) && !/בחינה|מבחן|בוחן/.test(t.title);
+}
+
 /** Something still to do: not closed, not a calendar event (shown in the calendar and "upcoming"), not a routine. */
 export function isOpenTask(t: { status: Status; is_event?: boolean; title: string }): boolean {
   return !isClosed(t.status) && !t.is_event && !isRoutine(t);
