@@ -1,14 +1,10 @@
 import { isHelper, startHelperSession } from "@/lib/auth";
-import { isClosed, isLesson, isOpenTask, isRoutine } from "@/lib/constants";
-import { addDays, formatLong, isHHMM, isISO, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
-import { planPrep } from "@/lib/event-prep";
-import { HELPER_DAILY_LIMIT, HELPER_USER, addHelperLog, helperAccess, helperLog, helperPasswordOk, recentChanges } from "@/lib/helper";
-import { parseQuickTask } from "@/lib/quick-parse";
-import { newChecklistId } from "@/lib/recurrence";
-import { sortMessage } from "@/lib/sort-message";
-import { createTask, getStudyCourses, getTask, listSpaces, listTasks, updateTask, updateTaskFull } from "@/lib/store";
-import { markSeen } from "@/lib/telegram";
-import type { Space, Task } from "@/lib/types";
+import { isClosed, isRoutine } from "@/lib/constants";
+import { formatLong, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
+import { HELPER_DAILY_LIMIT, HELPER_USER, helperAccess, helperLog, helperPasswordOk, recentChanges } from "@/lib/helper";
+import { addTasks, doneToday, markDone, move, overLimit, reopen, taskGroups } from "@/lib/helper-actions";
+import { getStudyCourses, listSpaces, listTasks } from "@/lib/store";
+import type { Task } from "@/lib/types";
 
 /**
  * A plain page for an outside assistant that works through a browser (Instinct, with a saved login). It can list,
@@ -16,8 +12,6 @@ import type { Space, Task } from "@/lib/types";
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
-
-const MAX_ADD = 20;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -63,9 +57,6 @@ function button(action: string, t: Task, label: string, fields = ""): string {
   return `<form method="post" action="/helper"><input type="hidden" name="action" value="${action}"><input type="hidden" name="id" value="${t.id}">${fields}<button type="submit">${label}: משימה ${t.id}</button></form>`;
 }
 
-const doneToday = (t: Task, today: string) =>
-  t.status === "done" && !t.is_event && !isRoutine(t) && !!t.completed_at && todayISO(new Date(t.completed_at)) === today;
-
 function taskItem(t: Task, space: string, today: string): string {
   const slot = t.due_time ? ` ${t.due_time}${t.end_time ? ` עד ${t.end_time}` : ""}` : "";
   const when = t.due_date ? `${esc(relativeLabel(t.due_date, today))} (${t.due_date})${slot}` : "בלי תאריך";
@@ -89,8 +80,6 @@ export async function GET(req: Request): Promise<Response> {
   const access = await helperAccess();
   if (!access || !(await isHelper(access.hash))) return loginPage();
   const today = todayISO();
-  const tomorrow = addDays(today, 1);
-  const week = addDays(today, 7);
   const [spaces, tasks, log, courses, changes] = await Promise.all([
     listSpaces(),
     listTasks(),
@@ -99,22 +88,7 @@ export async function GET(req: Request): Promise<Response> {
     recentChanges(),
   ]);
   const name = new Map(spaces.map((s) => [s.id, s.name]));
-  const order = (t: Task) => `${t.due_date ?? "9"} ${t.due_time ?? "99"}`;
-  const shown = tasks
-    .filter((t) => isOpenTask(t) || (t.is_event && !!t.due_date && t.due_date >= today))
-    .sort((a, b) => order(a).localeCompare(order(b)));
-  // what was started and left hanging comes first, so the morning summary does not lose it among dated tasks
-  const started = shown.filter((t) => t.status === "in_progress");
-  const rest = shown.filter((t) => t.status !== "in_progress");
-  const groups: [string, Task[]][] = [
-    ["בתהליך (התחלתי ולא סיימתי)", started],
-    ["באיחור", rest.filter((t) => t.due_date && t.due_date < today)],
-    ["היום", rest.filter((t) => t.due_date === today)],
-    ["מחר", rest.filter((t) => t.due_date === tomorrow)],
-    ["השבוע הקרוב", rest.filter((t) => t.due_date && t.due_date > tomorrow && t.due_date <= week)],
-    ["בהמשך", rest.filter((t) => t.due_date && t.due_date > week)],
-    ["בלי תאריך", rest.filter((t) => !t.due_date)],
-  ];
+  const groups = taskGroups(tasks, today);
   // each routine repeats daily: dated after today means today's round is already done
   const routines = tasks
     .filter((t) => isRoutine(t) && !isClosed(t.status))
@@ -154,33 +128,6 @@ ${list("רוטינות קבועות (כל יום)", routines)}
 ${list("בוצע היום", closed.map((t) => `<li>✓ ${esc(t.title)} <span class="m">משימה ${t.id}</span>${t.recurrence === "none" ? button("reopen", t, "לפתוח שוב") : ""}</li>`))}`);
 }
 
-async function addTasks(text: string, spaces: Space[], tasks: Task[]): Promise<void> {
-  const today = todayISO();
-  const fallback = spaces.find((s) => s.name === "אישי") ?? spaces[0];
-  for (const piece of sortMessage(text, spaces, tasks).slice(0, MAX_ADD)) {
-    const p = parseQuickTask(piece.title, { today, spaces });
-    const plan = p.due_date && p.due_time ? planPrep(p.title, p.note, p.due_date, p.due_time, today, nowHHMM()) : null;
-    const space = spaces.find((s) => s.id === (p.space_id ?? piece.space_id)) ?? fallback;
-    const lesson = isLesson(p, space.name);
-    const t = await createTask({
-      is_event: lesson,
-      space_id: space.id,
-      title: p.title,
-      description: [piece.description, p.note].filter(Boolean).join("\n"),
-      priority: p.priority ?? "medium",
-      due_date: p.due_date,
-      due_time: p.due_time,
-      end_time: p.end_time,
-      leave_min: lesson ? null : (plan?.leave ?? null),
-      checklist: lesson ? [] : (plan?.steps ?? []).map((s) => ({ id: newChecklistId(), text: s, done: false })),
-      recurrence: lesson ? "none" : p.recurrence,
-      recurrence_n: p.recurrence_n,
-    });
-    await markSeen([t.id]);
-    await addHelperLog(`נוספה: ${t.title} (${[space.name, t.due_date, t.due_time].filter(Boolean).join(", ")})`);
-  }
-}
-
 export async function POST(req: Request): Promise<Response> {
   // a form on another site cannot act here: the cookie is SameSite=Strict, and the origin must be ours
   const origin = req.headers.get("origin");
@@ -204,55 +151,12 @@ export async function POST(req: Request): Promise<Response> {
     return back("in");
   }
   if (!access || !(await isHelper(access.hash))) return loginPage("צריך להתחבר שוב", 401);
-
-  const today = todayISO();
-  const used = (await helperLog()).filter((e) => todayISO(new Date(e.at)) === today).length;
-  if (used >= HELPER_DAILY_LIMIT) return back("limit");
-
-  if (action === "add") {
-    const text = field("text").slice(0, 2000);
-    const [spaces, tasks] = await Promise.all([listSpaces(), listTasks()]);
-    if (!spaces.length || !sortMessage(text, spaces, tasks).length) return back("no");
-    await addTasks(text, spaces, tasks);
-    return back("ok");
-  }
+  if (await overLimit()) return back("limit");
 
   const id = Number(field("id"));
-  const task = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getTask(id) : null;
-  if (!task) return back("no");
-
-  const routine = isRoutine(task) && !isClosed(task.status) && !task.is_event;
-  if (action === "done" && (isOpenTask(task) || (routine && !!task.due_date && task.due_date <= today))) {
-    const { spawned } = await updateTaskFull(id, { status: "done" });
-    await markSeen([id, spawned?.id]);
-    await addHelperLog(`סומנה כבוצעה: ${task.title}`);
-    return back("ok");
-  }
-  // reopening a repeating task would leave it beside the next round it already made
-  if (action === "reopen" && doneToday(task, today) && task.recurrence === "none") {
-    await updateTask(id, { status: "new" });
-    await markSeen([id]);
-    await addHelperLog(`נפתחה שוב: ${task.title}`);
-    return back("ok");
-  }
-  if (action === "move" && isOpenTask(task)) {
-    const date = field("date");
-    const time = field("time");
-    const real = isISO(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
-    if ((date && !real) || (time && (!isHHMM(time) || !date)) || (!date && task.recurrence !== "none")) return back("no");
-    const mins = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
-    // a slot keeps its length when its start moves
-    const end =
-      time && task.due_time && task.end_time ? shiftTime(task.end_time, mins(time) - mins(task.due_time)) : null;
-    await updateTask(id, {
-      due_date: date || null,
-      ...(date ? { due_time: time || null } : {}),
-      ...(time ? { end_time: end && end > time ? end : null } : {}),
-    });
-    await markSeen([id]);
-    const at = (d: string | null, t: string | null) => [d || "בלי תאריך", t].filter(Boolean).join(" ");
-    await addHelperLog(`הועברה: ${task.title}, מ-${at(task.due_date, task.due_time)} ל-${at(date, time)}`);
-    return back("ok");
-  }
+  if (action === "add") return back((await addTasks(field("text"), "instinct")) ? "ok" : "no");
+  if (action === "done") return back(await markDone(id, "instinct"));
+  if (action === "reopen") return back(await reopen(id, "instinct"));
+  if (action === "move") return back(await move(id, field("date"), field("time"), "instinct"));
   return back("no");
 }
