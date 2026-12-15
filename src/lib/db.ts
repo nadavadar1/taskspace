@@ -61,6 +61,18 @@ async function init(): Promise<void> {
   await db`alter table ts_tasks add column if not exists leave_min integer`;
   await db`alter table ts_tasks add column if not exists focus boolean`;
   await db`create index if not exists ts_tasks_space_idx on ts_tasks(space_id)`;
+  // when a task really changed (not the reminder bookkeeping), so the helper page can say what is new
+  await db`alter table ts_tasks add column if not exists changed_at timestamptz`;
+  await db`
+    create or replace function ts_tasks_touch() returns trigger language plpgsql as $$
+    begin
+      if (new.title, new.status, new.due_date, new.due_time, new.space_id, new.status_note)
+         is distinct from (old.title, old.status, old.due_date, old.due_time, old.space_id, old.status_note) then
+        new.changed_at := now();
+      end if;
+      return new;
+    end $$`;
+  await db`create or replace trigger ts_tasks_touch before update on ts_tasks for each row execute function ts_tasks_touch()`;
   await db`
     create table if not exists ts_settings (
       key text primary key,
