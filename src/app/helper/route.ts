@@ -6,7 +6,8 @@ import { HELPER_DAILY_LIMIT, HELPER_USER, addHelperLog, helperAccess, helperLog,
 import { parseQuickTask } from "@/lib/quick-parse";
 import { newChecklistId } from "@/lib/recurrence";
 import { sortMessage } from "@/lib/sort-message";
-import { createTask, getStudyCourses, getTask, listSpaces, listTasks, updateTask } from "@/lib/store";
+import { createTask, getStudyCourses, getTask, listSpaces, listTasks, updateTask, updateTaskFull } from "@/lib/store";
+import { markSeen } from "@/lib/telegram";
 import type { Space, Task } from "@/lib/types";
 
 /**
@@ -175,6 +176,7 @@ async function addTasks(text: string, spaces: Space[], tasks: Task[]): Promise<v
       recurrence: lesson ? "none" : p.recurrence,
       recurrence_n: p.recurrence_n,
     });
+    await markSeen([t.id]);
     await addHelperLog(`נוספה: ${t.title} (${[space.name, t.due_date, t.due_time].filter(Boolean).join(", ")})`);
   }
 }
@@ -221,13 +223,15 @@ export async function POST(req: Request): Promise<Response> {
 
   const routine = isRoutine(task) && !isClosed(task.status) && !task.is_event;
   if (action === "done" && (isOpenTask(task) || (routine && !!task.due_date && task.due_date <= today))) {
-    await updateTask(id, { status: "done" });
+    const { spawned } = await updateTaskFull(id, { status: "done" });
+    await markSeen([id, spawned?.id]);
     await addHelperLog(`סומנה כבוצעה: ${task.title}`);
     return back("ok");
   }
   // reopening a repeating task would leave it beside the next round it already made
   if (action === "reopen" && doneToday(task, today) && task.recurrence === "none") {
     await updateTask(id, { status: "new" });
+    await markSeen([id]);
     await addHelperLog(`נפתחה שוב: ${task.title}`);
     return back("ok");
   }
@@ -245,6 +249,7 @@ export async function POST(req: Request): Promise<Response> {
       ...(date ? { due_time: time || null } : {}),
       ...(time ? { end_time: end && end > time ? end : null } : {}),
     });
+    await markSeen([id]);
     const at = (d: string | null, t: string | null) => [d || "בלי תאריך", t].filter(Boolean).join(" ");
     await addHelperLog(`הועברה: ${task.title}, מ-${at(task.due_date, task.due_time)} ל-${at(date, time)}`);
     return back("ok");
