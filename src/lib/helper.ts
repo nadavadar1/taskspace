@@ -53,6 +53,31 @@ export async function helperLog(): Promise<HelperLogEntry[]> {
   return rows.map((r) => ({ at: r.at as string, text: r.text as string }));
 }
 
+export interface TaskChange {
+  id: number;
+  space_id: number;
+  title: string;
+  status: string;
+  due_date: string | null;
+  due_time: string | null;
+  is_new: boolean;
+  at: string;
+}
+
+/** Tasks added, closed or changed in the last 24 hours, by anyone (the app, Claude, the helper). Newest first. */
+export async function recentChanges(): Promise<TaskChange[]> {
+  await ensureSchema();
+  const rows = await sql()`
+    select id, space_id, title, status, to_char(due_date, 'YYYY-MM-DD') as due_date, to_char(due_time, 'HH24:MI') as due_time,
+           created_at > now() - interval '24 hours' as is_new,
+           greatest(created_at, coalesce(changed_at, created_at), coalesce(completed_at, created_at)) as at
+    from ts_tasks
+    where title !~ 'רוטינ'
+      and greatest(created_at, coalesce(changed_at, created_at), coalesce(completed_at, created_at)) > now() - interval '24 hours'
+    order by at desc limit 80`;
+  return rows.map((r) => ({ ...(r as unknown as TaskChange), at: new Date(r.at as string).toISOString() }));
+}
+
 /** The last 200 are kept; one statement, so two changes at once cannot lose an entry. */
 export async function addHelperLog(text: string): Promise<void> {
   const db = sql();
