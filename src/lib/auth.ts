@@ -78,3 +78,15 @@ export async function isHelper(hash: string): Promise<boolean> {
   const [exp, mac] = ((await cookies()).get(HELPER_COOKIE)?.value ?? "").split(".");
   return !!exp && !!mac && Number(exp) > Date.now() && safeEqual(mac, sign(`helper:${exp}:${hash}`));
 }
+
+/* ---- Claude's connector (/api/mcp/<key>): the key is in the address, since the Claude app sends no password ---- */
+
+/** Changes only if AUTH_SECRET (or APP_PASSWORD, without it) changes; empty when neither is set. */
+export function connectorKey(): string {
+  return secret() ? sign("mcp-connector") : "";
+}
+
+export function isConnectorKey(candidate: string): boolean {
+  const key = connectorKey();
+  return !!key && safeEqual(candidate, key);
+}
