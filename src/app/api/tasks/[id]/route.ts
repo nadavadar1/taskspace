@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guarded, readJson } from "@/lib/api";
 import { deleteTask, updateTaskFull, type TaskPatch } from "@/lib/store";
+import { fromClaude, markSeen } from "@/lib/telegram";
 
 type Ctx = RouteContext<"/api/tasks/[id]">;
 
@@ -26,6 +27,7 @@ export const PATCH = guarded<Ctx>(async (req, ctx) => {
   if (body.recurrence_n === null || typeof body.recurrence_n === "number") patch.recurrence_n = body.recurrence_n;
   const { task, spawned } = await updateTaskFull(id, patch);
   if (!task) return NextResponse.json({ error: "המשימה לא נמצאה" }, { status: 404 });
+  if (!fromClaude(req)) await markSeen([id, spawned?.id]);
   return NextResponse.json({ task, spawned });
 });
 

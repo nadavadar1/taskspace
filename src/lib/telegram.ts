@@ -2,9 +2,22 @@ import "server-only";
 import { ensureSchema, sql } from "./db";
 
 /**
- * The "מרחב" Telegram bot: every 15 minutes it sends one message with what the app or Claude changed.
- * Changes Instinct made through /helper are marked seen there (markSeen), so they are not repeated.
+ * The "מרחב" Telegram bot: every two hours, 08:00–22:00 Israel time, one message with what Claude changed.
+ * What Nadav did himself (the app, its agent) or Instinct did (/helper) is marked seen where it happens (markSeen),
+ * so only Claude's changes, made through ~/.claude/tools/merhav.mjs with the x-source header, are sent.
  */
+
+/** Claude's sync tool sends this header; any other caller of the task API is Nadav in the app. */
+export const fromClaude = (req: Request) => req.headers.get("x-source") === "claude";
+
+function sendingSlot(now = new Date()): boolean {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(now)
+    .split(":")
+    .map(Number);
+  // the cron does its work every 15 minutes, so only the run in the first quarter of an even hour sends
+  return m < 15 && h % 2 === 0 && h >= 8 && h <= 22;
+}
 
 const MAX_LINES = 40;
 
@@ -39,14 +52,14 @@ async function chatId(token: string): Promise<string | null> {
   const chat = res?.result?.find((u) => u.message?.chat?.type === "private")?.message?.chat?.id;
   if (!chat) return null;
   await db`insert into ts_settings (key, value) values ('telegram_chat', ${db.json(chat)}) on conflict (key) do nothing`;
-  await send(token, String(chat), "מחובר ✅ מעכשיו אשלח כאן, כל 15 דקות, מה השתנה במרחב. מה ש-Instinct עשה לא יישלח שוב.");
+  await send(token, String(chat), "מחובר ✅ מעכשיו אשלח כאן כל שעתיים (08:00–22:00) מה Claude שינה במרחב.");
   return String(chat);
 }
 
 /** Sends one message with the changes since each task was last reported. Returns how many tasks were reported. */
 export async function sendTelegramChanges(): Promise<number> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return 0;
+  if (!token || !sendingSlot()) return 0;
   await ensureSchema();
   const chat = await chatId(token);
   if (!chat) return 0;

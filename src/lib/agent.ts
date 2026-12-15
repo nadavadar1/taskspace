@@ -16,7 +16,8 @@ import {
   zonedToUtcISO,
 } from "./dates";
 import { PRIORITY_KEYS, PRIORITY_MAP, STATUS_KEYS, STATUS_MAP, isClosed, isOpenTask } from "./constants";
-import { createTask, deleteTasks, getStudyCourses, getTask, listSpaces, listTasks, updateTask } from "./store";
+import { createTask, deleteTasks, getStudyCourses, getTask, listSpaces, listTasks, updateTaskFull } from "./store";
+import { markSeen } from "./telegram";
 import { recurrenceLabel } from "./recurrence";
 import { createReminder, deleteReminders, listReminders, listRemindersByIds } from "./reminders";
 import type { AgentResponse, AgentScope, PendingInfo, Priority, RepeatKind, Space, Status, Task } from "./types";
@@ -592,6 +593,7 @@ async function execute(name: string, args: Record<string, unknown>, ctx: Ctx, ou
           checklist: Array.isArray(item.checklist) ? item.checklist : undefined,
           is_event: item.is_event === true,
         });
+        await markSeen([t.id]); // the in-app agent acts for Nadav, who already knows
         created.push(compact(t, ctx));
         const minutesBefore = Number(item.reminder_minutes_before);
         if (t.due_date && t.due_time && Number.isFinite(minutesBefore) && minutesBefore >= 0) {
@@ -644,7 +646,8 @@ async function execute(name: string, args: Record<string, unknown>, ctx: Ctx, ou
         if (typeof changes.recurrence_n === "number") patch.recurrence_n = changes.recurrence_n;
         if (Array.isArray(changes.checklist)) patch.checklist = changes.checklist;
         if (targetSpace) patch.space_id = targetSpace.id;
-        const nt = await updateTask(t.id, patch);
+        const { task: nt, spawned } = await updateTaskFull(t.id, patch);
+        await markSeen([t.id, spawned?.id]);
         if (nt) updated.push(compact(nt, ctx));
       }
       if (updated.length) {

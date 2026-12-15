@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guarded, readJson } from "@/lib/api";
 import { createTask } from "@/lib/store";
+import { fromClaude, markSeen } from "@/lib/telegram";
 
 export const POST = guarded(async (req) => {
   const body = await readJson(req);
@@ -23,5 +24,6 @@ export const POST = guarded(async (req) => {
     is_event: body.is_event === true,
     position: typeof body.position === "number" ? body.position : undefined,
   });
+  if (!fromClaude(req)) await markSeen([task.id]);
   return NextResponse.json({ task });
 });
