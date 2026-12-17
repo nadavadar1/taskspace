@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { claimDueReminders } from "@/lib/reminders";
 import { broadcastPush } from "@/lib/push";
 import { claimTimedCheckins, claimTimedNudges, getTask } from "@/lib/store";
-import { sendTelegramChanges } from "@/lib/telegram";
+import { sendTelegramChanges, sendTelegramStatus } from "@/lib/telegram";
 
 // Polled every minute by an external free cron service (cron-job.org). Vercel's own free-tier
 // cron only fires once a day, so this route is the real scheduler. It must not require a
@@ -79,7 +79,8 @@ async function run(req: Request): Promise<Response> {
     }
     // a Telegram failure must not stop the reminders, which already went out above
     const telegram = await sendTelegramChanges().catch((e) => (console.error("[telegram]", e), 0));
-    return NextResponse.json({ checked: due.length, nudged: nudges.length, asked: asks.length, sent, telegram });
+    const status = await sendTelegramStatus().catch((e) => (console.error("[telegram status]", e), false));
+    return NextResponse.json({ checked: due.length, nudged: nudges.length, asked: asks.length, sent, telegram, status });
   } catch (e) {
     console.error("[cron/reminders]", e);
     return NextResponse.json({ error: "internal error" }, { status: 500 });

@@ -28,6 +28,30 @@ export function isRoutine(t: { title: string }): boolean {
   return /רוטינ/.test(t.title);
 }
 
+/** Places with their own travel time, in minutes. Matched against the title; checked before the 30-minute default. */
+// shortcut: rough door-to-door minutes from home, not live traffic; change a number when Nadav says so.
+const PLACE_LEAVE: [RegExp, number][] = [
+  [/סביון/, 40],
+  [/בני ציון/, 40],
+  [/דקל/, 30],
+  [/גבעת שמואל|ההורים|אצל אמא/, 35],
+  [/קריה|בסיס/, 45],
+  [/אקדמית|שיעור|ביפו/, 10],
+];
+
+/** Things done away from home: a timed task like this gets "לצאת עכשיו" 30 minutes before, unless a place says otherwise. */
+const AWAY =
+  /פאדל|טניס|כדורגל|כדורסל|אימון|ריצה|שחי[יו]ה|חדר כושר|יוגה|פילאטיס|מבחן|בחינה|בוחן|שיעור|פגישה|ראיון|כנס|סדנה|רופא|מרפאה|קופת חולים|מספרה|שיניים|(^|\s)תור(\s|$)|יום הולדת|חתונה|מסיבה|הופעה|דייט/;
+const ONLINE = /זום|טלפונ|אונליין|וידאו|שיחת/;
+
+/** Minutes to leave before a timed task, from its title; null when it is not somewhere to go. */
+export function defaultLeave(title: string): number | null {
+  const place = PLACE_LEAVE.find(([re]) => re.test(title));
+  if (place) return place[1];
+  // "לשלוח ל...", "להכין ל..." is a to-do about the meeting, not the meeting itself
+  return AWAY.test(title) && !ONLINE.test(title) && !/^ל/.test(title.trim()) && !isRoutine({ title }) ? 30 : null;
+}
+
 /**
  * A class in "לימודים": timed, and not a to-do ("ללמוד ל..."). It is kept as an event, so the app, the week strip and
  * the assistant see it and it never goes overdue, but it is left out of the iPhone feed: the college's own calendar

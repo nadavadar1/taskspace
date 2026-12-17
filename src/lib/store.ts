@@ -1,7 +1,7 @@
 import "server-only";
 import { ensureSchema, sql } from "./db";
 import { addDays, diffDays, isHHMM, isISO, todayISO, utcToZoned, zonedToUtcISO } from "./dates";
-import { PRIORITY_KEYS, STATUS_KEYS, VIEW_KEYS, isClosed } from "./constants";
+import { PRIORITY_KEYS, STATUS_KEYS, VIEW_KEYS, defaultLeave, isClosed } from "./constants";
 import { isRecurrence, nextDueDate, sanitizeChecklist } from "./recurrence";
 import type { ChecklistItem, Priority, Recurrence, Settings, Space, Status, Task, ViewType } from "./types";
 
@@ -149,7 +149,7 @@ export async function createTask(input: TaskInput): Promise<Task> {
   const due = isISO(input.due_date) ? input.due_date : rec.recurrence !== "none" ? todayISO() : null;
   const dueTime = due && isHHMM(input.due_time) ? input.due_time : null;
   const endTime = dueTime && isHHMM(input.end_time) ? input.end_time : null;
-  const leaveMin = dueTime ? cleanLeave(input.leave_min) : null;
+  const leaveMin = dueTime ? (cleanLeave(input.leave_min) ?? defaultLeave(title)) : null;
   const description = String(input.description ?? "").slice(0, 4000);
   const note = status === "not_done" ? String(input.status_note ?? "").trim().slice(0, 1000) : "";
   const checklist = sanitizeChecklist(input.checklist ?? []);

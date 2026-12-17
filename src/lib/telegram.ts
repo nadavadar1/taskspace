@@ -1,5 +1,8 @@
 import "server-only";
 import { ensureSchema, sql } from "./db";
+import { listSpaces, listTasks } from "./store";
+import { todayISO } from "./dates";
+import { statusText } from "./status-text";
 
 /**
  * The "מרחב" Telegram bot: every two hours, 08:00–22:00 Israel time, one message with what Claude changed.
@@ -10,11 +13,15 @@ import { ensureSchema, sql } from "./db";
 /** Claude's sync tool sends this header; any other caller of the task API is Nadav in the app. */
 export const fromClaude = (req: Request) => req.headers.get("x-source") === "claude";
 
-function sendingSlot(now = new Date()): boolean {
-  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+function israelHM(now: Date): [number, number] {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .format(now)
     .split(":")
-    .map(Number);
+    .map(Number) as [number, number];
+}
+
+function sendingSlot(now = new Date()): boolean {
+  const [h, m] = israelHM(now);
   // the cron does its work every 15 minutes, so only the run in the first quarter of an even hour sends
   return m < 15 && h % 2 === 0 && h >= 8 && h <= 22;
 }
@@ -87,4 +94,25 @@ export async function sendTelegramChanges(): Promise<number> {
   // the database's own time of the check, so a change made a moment after it is still sent next round
   await db`update ts_tasks set tg_seen_at = ${rows[0].checked_at} where id in ${db(rows.map((r) => r.id as number))}`;
   return rows.length;
+}
+
+/** The status of everything open, at 08:00 and 21:00 Israel time. Returns whether it was sent. */
+export async function sendTelegramStatus(now = new Date()): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const [h, m] = israelHM(now);
+  if (!token || m >= 15 || (h !== 8 && h !== 21)) return false;
+  await ensureSchema();
+  const chat = await chatId(token);
+  if (!chat) return false;
+  const today = todayISO(now);
+  const db = sql();
+  // claimed once per slot, so a second call in the same quarter (a retry, ?now) does not send it twice
+  const slot = `${today} ${h}`;
+  const claimed = await db`
+    insert into ts_settings (key, value) values ('tg_status_slot', ${db.json(slot)})
+    on conflict (key) do update set value = excluded.value where ts_settings.value is distinct from excluded.value
+    returning key`;
+  if (!claimed.length) return false;
+  const [tasks, spaces] = await Promise.all([listTasks(), listSpaces()]);
+  return send(token, chat, statusText(tasks, spaces, today, h === 21));
 }
