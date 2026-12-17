@@ -29,7 +29,15 @@ export function isRoutine(t: { title: string }): boolean {
 }
 
 /** Places with their own travel time, in minutes. Matched against the title; checked before the 30-minute default. */
-const PLACE_LEAVE: [RegExp, number][] = [];
+// shortcut: rough door-to-door minutes from home, not live traffic; change a number when Nadav says so.
+const PLACE_LEAVE: [RegExp, number][] = [
+  [/סביון/, 40],
+  [/בני ציון/, 40],
+  [/דקל/, 30],
+  [/גבעת שמואל|ההורים|אצל אמא/, 35],
+  [/קריה|בסיס/, 45],
+  [/אקדמית|שיעור|ביפו/, 10],
+];
 
 /** Things done away from home: a timed task like this gets "לצאת עכשיו" 30 minutes before, unless a place says otherwise. */
 const AWAY =

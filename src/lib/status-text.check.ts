@@ -25,7 +25,10 @@ assert.doesNotMatch(text, /סגור|רוטינ|מבחן ישן/);
 assert.match(text, /סה״כ פתוחות: 3 · אישי 3/);
 
 assert.equal(defaultLeave("פאדל בפאדל דקל"), 30);
-assert.equal(defaultLeave("שיעור ביפו"), 30);
+assert.equal(defaultLeave("אימון פאדל בסביון"), 40);
+assert.equal(defaultLeave("שיעור ביפו"), 10);
+assert.equal(defaultLeave("ישיבה בקריה"), 45);
+assert.equal(defaultLeave("טניס"), 30);
 assert.equal(defaultLeave("פגישה בזום עם מיה"), null);
 assert.equal(defaultLeave("לשלוח לסימון תזכורת לאימון"), null);
 assert.equal(defaultLeave("אינסטגרם ריל 3 טעויות"), null);
