@@ -79,14 +79,19 @@ export async function isHelper(hash: string): Promise<boolean> {
   return !!exp && !!mac && Number(exp) > Date.now() && safeEqual(mac, sign(`helper:${exp}:${hash}`));
 }
 
-/* ---- Claude's connector (/api/mcp/<key>): the key is in the address, since the Claude app sends no password ---- */
+/* ---- the connectors (/api/mcp/<key>): the key is in the address, since the Claude app sends no password ---- */
+
+export type Connector = "claude" | "muse";
+/** Each assistant has its own key. To cut off Muse alone, change its label here: its old key stops working. */
+const CONNECTORS: Record<Connector, string> = { claude: "mcp-connector", muse: "mcp-connector:muse" };
 
 /** Changes only if AUTH_SECRET (or APP_PASSWORD, without it) changes; empty when neither is set. */
-export function connectorKey(): string {
-  return secret() ? sign("mcp-connector") : "";
+export function connectorKey(who: Connector): string {
+  return secret() ? sign(CONNECTORS[who]) : "";
 }
 
-export function isConnectorKey(candidate: string): boolean {
-  const key = connectorKey();
-  return !!key && safeEqual(candidate, key);
+/** Whose key is it? null = nobody's. */
+export function connectorFor(candidate: string): Connector | null {
+  if (!secret()) return null;
+  return (Object.keys(CONNECTORS) as Connector[]).find((who) => safeEqual(candidate, connectorKey(who))) ?? null;
 }

@@ -6,7 +6,7 @@ import { statusText } from "./status-text";
 
 /**
  * The "מרחב" Telegram bot: every two hours, 08:00–22:00 Israel time, one message with what Claude changed.
- * What Nadav did himself (the app, its agent) or Instinct did (/helper) is marked seen where it happens (markSeen),
+ * What Nadav did himself (the app, its agent) or asked Instinct (/helper) or Muse (/api/mcp) for is marked seen where it happens (markSeen),
  * so only Claude's changes, made through ~/.claude/tools/merhav.mjs with the x-source header, are sent.
  */
 

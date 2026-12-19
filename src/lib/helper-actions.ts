@@ -8,16 +8,28 @@ import { newChecklistId } from "./recurrence";
 import { sortMessage } from "./sort-message";
 import { createTask, getTask, listSpaces, listTasks, updateTask, updateTaskFull } from "./store";
 import { markSeen } from "./telegram";
-import type { Task } from "./types";
+import type { Space, Task } from "./types";
 
 /**
  * What an outside assistant may change: add, close, reopen, move. No deleting. Shared by /helper (Instinct) and
- * /api/mcp (Claude on the phone). `who` decides the Telegram bot: Instinct's changes are marked seen, Claude's are sent.
+ * /api/mcp (Claude and Muse on the phone). `who` decides the Telegram bot: only Claude's changes are sent, the rest are
+ * marked seen.
  */
-export type Who = "instinct" | "claude";
+export type Who = "instinct" | "claude" | "muse";
 export type Result = "ok" | "no" | "limit";
 
 const MAX_ADD = 20;
+
+/** Spaces an assistant must never see or touch: what Muse reads is kept at Meta, so army tasks stay out. By name, so a renamed space still has to contain "צבא". */
+const HIDDEN: Partial<Record<Who, RegExp>> = { muse: /צבא/ };
+
+export const visibleSpaces = (spaces: Space[], who: Who) => spaces.filter((s) => !HIDDEN[who]?.test(s.name));
+
+/** Only rows in the spaces this assistant may see; a row whose space is unknown is dropped too. */
+export function inSpaces<T extends { space_id: number }>(rows: T[], spaces: Space[]): T[] {
+  const ids = new Set(spaces.map((s) => s.id));
+  return rows.filter((r) => ids.has(r.space_id));
+}
 
 export const doneToday = (t: Task, today: string) =>
   t.status === "done" && !t.is_event && !isRoutine(t) && !!t.completed_at && todayISO(new Date(t.completed_at)) === today;
@@ -45,11 +57,11 @@ export function taskGroups(tasks: Task[], today: string): [string, Task[]][] {
 }
 
 async function record(who: Who, ids: (number | null | undefined)[], text: string): Promise<void> {
-  if (who === "instinct") await markSeen(ids);
-  await addHelperLog(who === "claude" ? `Claude: ${text}` : text);
+  if (who !== "claude") await markSeen(ids);
+  await addHelperLog(who === "instinct" ? text : `${who === "claude" ? "Claude" : "Muse"}: ${text}`);
 }
 
-/** A runaway or tricked assistant can do only so much in a day (both assistants share the count). */
+/** A runaway or tricked assistant can do only so much in a day (all assistants share the count). */
 export async function overLimit(): Promise<boolean> {
   const today = todayISO();
   return (await helperLog()).filter((e) => todayISO(new Date(e.at)) === today).length >= HELPER_DAILY_LIMIT;
@@ -57,7 +69,9 @@ export async function overLimit(): Promise<boolean> {
 
 /** One line per task; "#space", dates and times are read the same way as in the app's quick add. */
 export async function addTasks(text: string, who: Who): Promise<Task[] | null> {
-  const [spaces, tasks] = await Promise.all([listSpaces(), listTasks()]);
+  const [allSpaces, allTasks] = await Promise.all([listSpaces(), listTasks()]);
+  const spaces = visibleSpaces(allSpaces, who);
+  const tasks = inSpaces(allTasks, spaces);
   const pieces = spaces.length ? sortMessage(text.slice(0, 2000), spaces, tasks).slice(0, MAX_ADD) : [];
   if (!pieces.length) return null;
   const today = todayISO();
@@ -88,12 +102,14 @@ export async function addTasks(text: string, who: Who): Promise<Task[] | null> {
   return added;
 }
 
-async function find(id: number): Promise<Task | null> {
-  return Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getTask(id) : null;
+async function find(id: number, who: Who): Promise<Task | null> {
+  const task = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await getTask(id) : null;
+  if (!task || !HIDDEN[who]) return task;
+  return inSpaces([task], visibleSpaces(await listSpaces(), who))[0] ?? null;
 }
 
 export async function markDone(id: number, who: Who): Promise<Result> {
-  const task = await find(id);
+  const task = await find(id, who);
   if (!task) return "no";
   const today = todayISO();
   const routine = isRoutine(task) && !isClosed(task.status) && !task.is_event;
@@ -105,7 +121,7 @@ export async function markDone(id: number, who: Who): Promise<Result> {
 
 /** Reopening a repeating task would leave it beside the next round it already made. */
 export async function reopen(id: number, who: Who): Promise<Result> {
-  const task = await find(id);
+  const task = await find(id, who);
   if (!task || !doneToday(task, todayISO()) || task.recurrence !== "none") return "no";
   await updateTask(id, { status: "new" });
   await record(who, [id], `נפתחה שוב: ${task.title}`);
@@ -114,7 +130,7 @@ export async function reopen(id: number, who: Who): Promise<Result> {
 
 /** Empty date = no date (not for repeating tasks); a time needs a date. */
 export async function move(id: number, date: string, time: string, who: Who): Promise<Result> {
-  const task = await find(id);
+  const task = await find(id, who);
   if (!task || !isOpenTask(task)) return "no";
   const real = isISO(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
   if ((date && !real) || (time && (!isHHMM(time) || !date)) || (!date && task.recurrence !== "none")) return "no";
