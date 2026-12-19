@@ -12,9 +12,10 @@ import type { Task } from "./types";
 
 /**
  * What an outside assistant may change: add, close, reopen, move. No deleting. Shared by /helper (Instinct) and
- * /api/mcp (Claude on the phone). `who` decides the Telegram bot: Instinct's changes are marked seen, Claude's are sent.
+ * /api/mcp (Claude and Muse on the phone). `who` decides the Telegram bot: only Claude's changes are sent, the rest are
+ * marked seen.
  */
-export type Who = "instinct" | "claude";
+export type Who = "instinct" | "claude" | "muse";
 export type Result = "ok" | "no" | "limit";
 
 const MAX_ADD = 20;
@@ -45,11 +46,11 @@ export function taskGroups(tasks: Task[], today: string): [string, Task[]][] {
 }
 
 async function record(who: Who, ids: (number | null | undefined)[], text: string): Promise<void> {
-  if (who === "instinct") await markSeen(ids);
-  await addHelperLog(who === "claude" ? `Claude: ${text}` : text);
+  if (who !== "claude") await markSeen(ids);
+  await addHelperLog(who === "instinct" ? text : `${who === "claude" ? "Claude" : "Muse"}: ${text}`);
 }
 
-/** A runaway or tricked assistant can do only so much in a day (both assistants share the count). */
+/** A runaway or tricked assistant can do only so much in a day (all assistants share the count). */
 export async function overLimit(): Promise<boolean> {
   const today = todayISO();
   return (await helperLog()).filter((e) => todayISO(new Date(e.at)) === today).length >= HELPER_DAILY_LIMIT;

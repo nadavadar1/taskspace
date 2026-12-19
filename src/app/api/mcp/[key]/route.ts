@@ -1,4 +1,4 @@
-import { isConnectorKey } from "@/lib/auth";
+import { connectorFor, type Connector } from "@/lib/auth";
 import { isClosed, isRoutine } from "@/lib/constants";
 import { formatLong, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
 import { HELPER_DAILY_LIMIT, recentChanges } from "@/lib/helper";
@@ -7,8 +7,9 @@ import { getStudyCourses, listSpaces, listTasks } from "@/lib/store";
 import type { Task } from "@/lib/types";
 
 /**
- * "מרחב" as a custom connector for the Claude app (a remote MCP server, Streamable HTTP, stateless JSON replies).
- * The same powers as /helper: read, add, mark done, reopen, move. No deleting. Claude's changes reach the Telegram bot.
+ * "מרחב" as a custom connector for the Claude app and Muse (a remote MCP server, Streamable HTTP, stateless JSON replies).
+ * The same powers as /helper: read, add, mark done, reopen, move. No deleting. Claude's changes reach the Telegram bot;
+ * Muse's do not, since Nadav asked for them himself.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -108,7 +109,7 @@ const said: Record<Result, string> = {
   limit: `לא בוצע: הגעת למגבלה של ${HELPER_DAILY_LIMIT} שינויים ביום.`,
 };
 
-async function call(tool: string, a: Args): Promise<{ text: string; isError?: boolean }> {
+async function call(tool: string, a: Args, who: Connector): Promise<{ text: string; isError?: boolean }> {
   if (tool === "tasks_overview") return { text: await overview() };
   if (!TOOLS.some((t) => t.name === tool)) return { text: `אין כלי בשם ${tool}`, isError: true };
   if (await overLimit()) return { text: said.limit, isError: true };
@@ -116,12 +117,12 @@ async function call(tool: string, a: Args): Promise<{ text: string; isError?: bo
   const n = Number(a.id);
   let r: Result;
   if (tool === "add_tasks") {
-    const added = await addTasks(str("text"), "claude");
+    const added = await addTasks(str("text"), who);
     if (!added) return { text: said.no, isError: true };
     return { text: `נוספו ${added.length}:\n${added.map((t) => `- #${t.id} ${t.title} ${t.due_date ?? ""} ${t.due_time ?? ""}`).join("\n")}` };
-  } else if (tool === "mark_done") r = await markDone(n, "claude");
-  else if (tool === "reopen_task") r = await reopen(n, "claude");
-  else r = await move(n, str("date"), str("time"), "claude");
+  } else if (tool === "mark_done") r = await markDone(n, who);
+  else if (tool === "reopen_task") r = await reopen(n, who);
+  else r = await move(n, str("date"), str("time"), who);
   return { text: said[r], isError: r !== "ok" };
 }
 
@@ -132,7 +133,8 @@ const json = (body: unknown, status = 200) =>
   });
 
 export async function POST(req: Request, ctx: Ctx): Promise<Response> {
-  if (!isConnectorKey((await ctx.params).key)) {
+  const who = connectorFor((await ctx.params).key);
+  if (!who) {
     await new Promise((r) => setTimeout(r, 600));
     return json({ error: "not found" }, 404);
   }
@@ -157,7 +159,7 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
       return reply({ tools: TOOLS });
     case "tools/call":
       try {
-        const { text, isError } = await call(String(p.name), (p.arguments as Args) ?? {});
+        const { text, isError } = await call(String(p.name), (p.arguments as Args) ?? {}, who);
         return reply({ content: [{ type: "text", text }], ...(isError ? { isError } : {}) });
       } catch (e) {
         console.error("[mcp]", e);
