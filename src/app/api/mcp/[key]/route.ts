@@ -2,7 +2,7 @@ import { connectorFor, type Connector } from "@/lib/auth";
 import { isClosed, isRoutine } from "@/lib/constants";
 import { formatLong, nowHHMM, relativeLabel, shiftTime, todayISO } from "@/lib/dates";
 import { HELPER_DAILY_LIMIT, recentChanges } from "@/lib/helper";
-import { addTasks, doneToday, markDone, move, overLimit, reopen, taskGroups, type Result } from "@/lib/helper-actions";
+import { addTasks, doneToday, inSpaces, markDone, move, overLimit, reopen, taskGroups, visibleSpaces, type Result } from "@/lib/helper-actions";
 import { getStudyCourses, listSpaces, listTasks } from "@/lib/store";
 import type { Task } from "@/lib/types";
 
@@ -10,6 +10,7 @@ import type { Task } from "@/lib/types";
  * "מרחב" as a custom connector for the Claude app and Muse (a remote MCP server, Streamable HTTP, stateless JSON replies).
  * The same powers as /helper: read, add, mark done, reopen, move. No deleting. Claude's changes reach the Telegram bot;
  * Muse's do not, since Nadav asked for them himself.
+ * Muse does not see the army space (HIDDEN in helper-actions).
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -76,9 +77,12 @@ function line(t: Task, space: string, today: string): string {
   return `- #${t.id} · ${space} · ${when} · ${t.title}${extra.length ? ` (${extra.join(" · ")})` : ""}`;
 }
 
-async function overview(): Promise<string> {
+async function overview(who: Connector): Promise<string> {
   const today = todayISO();
-  const [spaces, tasks, courses, changes] = await Promise.all([listSpaces(), listTasks(), getStudyCourses(), recentChanges()]);
+  const [allSpaces, allTasks, courses, allChanges] = await Promise.all([listSpaces(), listTasks(), getStudyCourses(), recentChanges()]);
+  const spaces = visibleSpaces(allSpaces, who);
+  const tasks = inSpaces(allTasks, spaces);
+  const changes = inSpaces(allChanges, spaces);
   const name = new Map(spaces.map((s) => [s.id, s.name]));
   const section = (title: string, rows: string[]) => (rows.length ? `\n## ${title} (${rows.length})\n${rows.join("\n")}` : "");
   const label = (c: { status: string; is_new: boolean }) =>
@@ -110,7 +114,7 @@ const said: Record<Result, string> = {
 };
 
 async function call(tool: string, a: Args, who: Connector): Promise<{ text: string; isError?: boolean }> {
-  if (tool === "tasks_overview") return { text: await overview() };
+  if (tool === "tasks_overview") return { text: await overview(who) };
   if (!TOOLS.some((t) => t.name === tool)) return { text: `אין כלי בשם ${tool}`, isError: true };
   if (await overLimit()) return { text: said.limit, isError: true };
   const str = (k: string) => (typeof a[k] === "string" ? (a[k] as string).trim() : "");
