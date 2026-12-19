@@ -90,8 +90,9 @@ export function connectorKey(who: Connector): string {
   return secret() ? sign(CONNECTORS[who]) : "";
 }
 
-/** Whose key is it? null = nobody's. */
+/** Whose key is it? null = nobody's. Muse fills the key into a template, so spaces, braces or quotes around it are ignored. */
 export function connectorFor(candidate: string): Connector | null {
-  if (!secret()) return null;
-  return (Object.keys(CONNECTORS) as Connector[]).find((who) => safeEqual(candidate, connectorKey(who))) ?? null;
+  const key = candidate.match(/[0-9a-f]{64}/)?.[0];
+  if (!secret() || !key) return null;
+  return (Object.keys(CONNECTORS) as Connector[]).find((who) => safeEqual(key, connectorKey(who))) ?? null;
 }
