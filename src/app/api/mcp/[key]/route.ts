@@ -137,10 +137,12 @@ const json = (body: unknown, status = 200) =>
   });
 
 export async function POST(req: Request, ctx: Ctx): Promise<Response> {
-  const who = connectorFor((await ctx.params).key);
+  const { key } = await ctx.params;
+  const who = connectorFor(key);
   if (!who) {
     await new Promise((r) => setTimeout(r, 600));
-    return json({ error: "not found" }, 404);
+    // the length tells the assistant's side what went wrong (empty, a placeholder, a cut key) without showing the key
+    return json({ error: `not found: the key must be 64 characters, got ${key.length}` }, 404);
   }
   const msg = (await req.json().catch(() => null)) as { id?: unknown; method?: unknown; params?: Args } | null;
   if (!msg || typeof msg.method !== "string") {
