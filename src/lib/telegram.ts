@@ -1,4 +1,6 @@
 import "server-only";
+import { TURN_NAME, turnOf, type Turn } from "./briefs";
+import { isClosed } from "./constants";
 import { ensureSchema, sql } from "./db";
 import { listSpaces, listTasks } from "./store";
 import { todayISO } from "./dates";
@@ -61,6 +63,45 @@ async function chatId(token: string): Promise<string | null> {
   await db`insert into ts_settings (key, value) values ('telegram_chat', ${db.json(chat)}) on conflict (key) do nothing`;
   await send(token, String(chat), "מחובר ✅ מעכשיו אשלח כאן כל שעתיים (08:00–22:00) מה Claude שינה במרחב.");
   return String(chat);
+}
+
+/**
+ * "Your turn": sent right after a brief passes to Claude or to Nadav, with everything that waits for them. A weekly plan
+ * saves several briefs in a row, so within 15 minutes the new list silently replaces the last one.
+ */
+export async function sendTurnSignal(): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  await ensureSchema();
+  const chat = await chatId(token);
+  if (!chat) return;
+  const open = (await listTasks()).filter((t) => !isClosed(t.status));
+  const waiting = (who: Turn, head: string, foot: string) => {
+    const l = open.filter((t) => turnOf(t) === who);
+    return l.length ? [`${head} (${l.length})`, ...l.slice(0, MAX_LINES / 2).map((t) => `${t.id} · ${t.title}`), foot].join("\n") : "";
+  };
+  const text = [
+    waiting("claude", `🎬 מחכה ל-${TURN_NAME.claude}`, "פותחים צ'אט חדש ב-Claude Code וכותבים את המספר."),
+    waiting("nadav", "👉 מחכה לך", "התדריך המלא: במשימה באפליקציה."),
+  ].filter(Boolean).join("\n\n");
+  if (!text) return;
+  const db = sql();
+  const [row] = await db`select value from ts_settings where key = 'tg_turn_signal'`;
+  const last = row?.value as { id: number; at: number } | undefined;
+  const recent = !!last && Date.now() - last.at < 15 * 60_000;
+  const api = (method: string, body: object) =>
+    fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, ...body }),
+    });
+  const res = await api("sendMessage", { text, disable_web_page_preview: true, disable_notification: recent });
+  if (!res.ok) throw new Error(`telegram ${res.status}`);
+  const sent = (await res.json()) as { result: { message_id: number } };
+  // the 15 minutes count from the message that made a sound
+  const value = db.json({ id: sent.result.message_id, at: recent ? last.at : Date.now() });
+  await db`insert into ts_settings (key, value) values ('tg_turn_signal', ${value}) on conflict (key) do update set value = excluded.value`;
+  if (recent) await api("deleteMessage", { message_id: last.id });
 }
 
 /** Sends one message with the changes since each task was last reported. Returns how many tasks were reported. */
