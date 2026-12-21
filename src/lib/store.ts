@@ -1,6 +1,7 @@
 import "server-only";
 import { ensureSchema, sql } from "./db";
 import { addDays, diffDays, isHHMM, isISO, todayISO, utcToZoned, zonedToUtcISO } from "./dates";
+import { DETAILS_MAX } from "./briefs";
 import { PRIORITY_KEYS, STATUS_KEYS, VIEW_KEYS, defaultLeave, isClosed } from "./constants";
 import { isRecurrence, nextDueDate, sanitizeChecklist } from "./recurrence";
 import type { ChecklistItem, Priority, Recurrence, Settings, Space, Status, Task, ViewType } from "./types";
@@ -150,7 +151,7 @@ export async function createTask(input: TaskInput): Promise<Task> {
   const dueTime = due && isHHMM(input.due_time) ? input.due_time : null;
   const endTime = dueTime && isHHMM(input.end_time) ? input.end_time : null;
   const leaveMin = dueTime ? (cleanLeave(input.leave_min) ?? defaultLeave(title)) : null;
-  const description = String(input.description ?? "").slice(0, 4000);
+  const description = String(input.description ?? "").slice(0, DETAILS_MAX);
   const note = status === "not_done" ? String(input.status_note ?? "").trim().slice(0, 1000) : "";
   const checklist = sanitizeChecklist(input.checklist ?? []);
   let position = input.position;
@@ -259,7 +260,7 @@ export async function updateTaskFull(id: number, patch: TaskPatch): Promise<{ ta
     sets.push(`${col} = $${vals.length}`);
   };
   if (typeof patch.title === "string" && patch.title.trim()) push("title", patch.title.trim().slice(0, 300));
-  if (typeof patch.description === "string") push("description", patch.description.slice(0, 4000));
+  if (typeof patch.description === "string") push("description", patch.description.slice(0, DETAILS_MAX));
   if (PRIORITY_KEYS.includes(patch.priority as Priority)) push("priority", patch.priority);
   if (patch.due_date === null || isISO(patch.due_date)) {
     if (patch.due_date !== undefined) push("due_date", patch.due_date);
