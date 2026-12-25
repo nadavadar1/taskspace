@@ -8,13 +8,11 @@ import { parseQuickTask } from "./quick-parse";
 import { newChecklistId } from "./recurrence";
 import { sortMessage } from "./sort-message";
 import { createTask, getTask, listSpaces, listTasks, updateTask, updateTaskFull } from "./store";
-import { markSeen, sendTurnSignal } from "./telegram";
 import type { Task } from "./types";
 
 /**
  * What an outside assistant may change: add, close, reopen, move. No deleting. Shared by /helper (Instinct) and
- * /api/mcp (Claude and Muse on the phone). `who` decides the Telegram bot: only Claude's changes are sent, the rest are
- * marked seen.
+ * /api/mcp (Claude and Muse on the phone). `who` is written in the log.
  */
 export type Who = "instinct" | "claude" | "muse";
 export type Result = "ok" | "no" | "limit";
@@ -46,8 +44,7 @@ export function taskGroups(tasks: Task[], today: string): [string, Task[]][] {
   ];
 }
 
-async function record(who: Who, ids: (number | null | undefined)[], text: string): Promise<void> {
-  if (who !== "claude") await markSeen(ids);
+async function record(who: Who, text: string): Promise<void> {
   await addHelperLog(who === "instinct" ? text : `${who === "claude" ? "Claude" : "Muse"}: ${text}`);
 }
 
@@ -84,7 +81,7 @@ export async function addTasks(text: string, who: Who): Promise<Task[] | null> {
       recurrence: lesson ? "none" : p.recurrence,
       recurrence_n: p.recurrence_n,
     });
-    await record(who, [t.id], `נוספה: ${t.title} (${[space.name, t.due_date, t.due_time].filter(Boolean).join(", ")})`);
+    await record(who, `נוספה: ${t.title} (${[space.name, t.due_date, t.due_time].filter(Boolean).join(", ")})`);
     added.push(t);
   }
   return added;
@@ -135,11 +132,7 @@ export async function writeBrief(b: BriefInput, who: "claude" | "muse"): Promise
     if (task.leave_min) task = await updateTask(task.id, { leave_min: null });
   }
   if (!task) return { error: "הפריט לא נשמר." };
-  await record(who, [task.id], `תדריך #${task.id} עבר ל-${TURN_NAME[next]}: ${task.title}`);
-  if (next !== who && next !== "muse") {
-    await markSeen([task.id]); // the signal reports it, so the two-hourly message does not
-    await sendTurnSignal().catch((e) => console.error("[signal]", e));
-  }
+  await record(who, `תדריך #${task.id} עבר ל-${TURN_NAME[next]}: ${task.title}`);
   return { task };
 }
 
@@ -149,8 +142,8 @@ export async function markDone(id: number, who: Who): Promise<Result> {
   const today = todayISO();
   const routine = isRoutine(task) && !isClosed(task.status) && !task.is_event;
   if (!isOpenTask(task) && !(routine && !!task.due_date && task.due_date <= today)) return "no";
-  const { spawned } = await updateTaskFull(id, { status: "done" });
-  await record(who, [id, spawned?.id], `סומנה כבוצעה: ${task.title}`);
+  await updateTaskFull(id, { status: "done" });
+  await record(who, `סומנה כבוצעה: ${task.title}`);
   return "ok";
 }
 
@@ -159,7 +152,7 @@ export async function reopen(id: number, who: Who): Promise<Result> {
   const task = await find(id);
   if (!task || !doneToday(task, todayISO()) || task.recurrence !== "none") return "no";
   await updateTask(id, { status: "new" });
-  await record(who, [id], `נפתחה שוב: ${task.title}`);
+  await record(who, `נפתחה שוב: ${task.title}`);
   return "ok";
 }
 
@@ -177,6 +170,6 @@ export async function move(id: number, date: string, time: string, who: Who): Pr
     ...(time ? { end_time: end && end > time ? end : null } : {}),
   });
   const at = (d: string | null, t: string | null) => [d || "בלי תאריך", t].filter(Boolean).join(" ");
-  await record(who, [id], `הועברה: ${task.title}, מ-${at(task.due_date, task.due_time)} ל-${at(date, time)}`);
+  await record(who, `הועברה: ${task.title}, מ-${at(task.due_date, task.due_time)} ל-${at(date, time)}`);
   return "ok";
 }
