@@ -9,8 +9,7 @@ import type { Task } from "@/lib/types";
 
 /**
  * "מרחב" as a custom connector for the Claude app and Muse (a remote MCP server, Streamable HTTP, stateless JSON replies).
- * The same powers as /helper: read, add, mark done, reopen, move. No deleting. Claude's changes reach the Telegram bot;
- * Muse's do not, since Nadav asked for them himself. Muse sees every space, the army too (his decision, 21.12.2026).
+ * The same powers as /helper: read, add, mark done, reopen, move. No deleting. Muse sees every space, the army too (his decision, 21.12.2026).
  * Briefs (lib/briefs) are how Claude and Muse hand content work to each other.
  */
 export const dynamic = "force-dynamic";
@@ -73,7 +72,7 @@ const TOOLS = [
     name: "write_brief",
     description:
       "תדריך תוכן: פריט אחד לכל ריל, סטורי או קרוסלה. בלי id נפתח פריט חדש (title ו-space חובה). עם id ההערה נוספת מתחת לקודמות, שום דבר לא נמחק. " +
-      "next = מי צריך לפעול עכשיו: claude (לערוך), muse (לבקר), nadav (לצלם, לבחור, לאשר). העברה ל-claude או ל-nadav שולחת לנדב הודעה בטלגרם.",
+      "next = מי צריך לפעול עכשיו: claude (לערוך), muse (לבקר), nadav (לצלם, לבחור, לאשר).",
     inputSchema: {
       type: "object",
       properties: {

@@ -63,8 +63,6 @@ async function init(): Promise<void> {
   await db`create index if not exists ts_tasks_space_idx on ts_tasks(space_id)`;
   // when a task really changed (not the reminder bookkeeping), so the helper page can say what is new
   await db`alter table ts_tasks add column if not exists changed_at timestamptz`;
-  // when the Telegram bot last reported this task (or Instinct did it itself), see lib/telegram.ts
-  await db`alter table ts_tasks add column if not exists tg_seen_at timestamptz`;
   await db`
     create or replace function ts_tasks_touch() returns trigger language plpgsql as $$
     begin
