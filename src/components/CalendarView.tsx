@@ -14,9 +14,10 @@ import {
 } from "@dnd-kit/core";
 import { Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useData } from "./DataProvider";
-import { cn, StatusIcon, useIsPhone } from "./ui";
+import { cn, StatusIcon, useIsPhone, useLocalChoice } from "./ui";
 import { PhoneCalendar } from "./PhoneCalendar";
 import { PRIORITY_MAP, isClosed, isRoutine } from "@/lib/constants";
+import { byClock } from "@/lib/day-plan";
 import { HE_DAYS, HE_MONTHS, monthGrid, parts, formatLong } from "@/lib/dates";
 import { reminderFiresOn } from "@/lib/reminder-utils";
 import type { Reminder, Space, Task } from "@/lib/types";
@@ -69,7 +70,7 @@ function Chip({
       {task.due_time && <span className="shrink-0 font-semibold opacity-80">{task.due_time}</span>}
       <span className={cn("truncate", done && "line-through")}>{task.title}</span>
       {hasReminder && <Bell size={11} className="shrink-0 text-amber-600" aria-label="יש תזכורת" />}
-      {spaceColor && (
+      {spaceColor && (task.priority === "high" || task.priority === "urgent") && (
         <span
           className="ms-auto h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: p.color }}
@@ -189,6 +190,7 @@ function MonthCalendar({ spaces }: { spaces: Space[] }) {
   const [dayList, setDayList] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [showUndated, setShowUndated] = useState(true);
+  const [past, setPast] = useLocalChoice("calendar-past", "hide", ["hide", "show"] as const);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -199,7 +201,10 @@ function MonthCalendar({ spaces }: { spaces: Space[] }) {
   const colorBySpace = useMemo(() => new Map(spaces.map((s) => [s.id, s.color])), [spaces]);
   const colorOf = (t: Task) => (multi ? colorBySpace.get(t.space_id) : undefined);
 
-  const scopedTasks = useMemo(() => tasks.filter((t) => colorBySpace.has(t.space_id) && !isRoutine(t)), [tasks, colorBySpace]);
+  const scopedTasks = useMemo(
+    () => tasks.filter((t) => colorBySpace.has(t.space_id) && !isRoutine(t) && (past === "show" || !isClosed(t.status))),
+    [tasks, colorBySpace, past],
+  );
   const byDay = useMemo(() => {
     const m = new Map<string, Task[]>();
     for (const t of scopedTasks) {
@@ -208,7 +213,7 @@ function MonthCalendar({ spaces }: { spaces: Space[] }) {
       arr.push(t);
       m.set(t.due_date, arr);
     }
-    for (const arr of m.values()) arr.sort((a, b) => a.position - b.position);
+    for (const arr of m.values()) arr.sort(byClock);
     return m;
   }, [scopedTasks]);
 
@@ -267,6 +272,16 @@ function MonthCalendar({ spaces }: { spaces: Space[] }) {
           </div>
           <div className="flex items-center gap-1.5">
             <button
+              onClick={() => setPast(past === "show" ? "hide" : "show")}
+              aria-pressed={past === "show"}
+              className={cn(
+                "me-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                past === "show" ? "bg-primary-soft text-primary" : "text-muted hover:bg-slate-100",
+              )}
+            >
+              גם מה שבוצע
+            </button>
+            <button
               onClick={() => setCursor({ y: ty, m: tm })}
               disabled={isCurrentMonth}
               className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-40"
@@ -322,8 +337,8 @@ function MonthCalendar({ spaces }: { spaces: Space[] }) {
             יש תזכורת
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-            הנקודה בקצה = עדיפות
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: PRIORITY_MAP.high.color }} />
+            נקודה בקצה = חשוב
           </span>
         </div>
       )}

@@ -69,7 +69,7 @@ export function isOpenTask(t: { status: Status; is_event?: boolean; title: strin
 
 export const VIEWS: { key: ViewType; label: string; description: string }[] = [
   { key: "kanban", label: "קנבן", description: "עמודות לפי סטטוס, גוררים משימות ביניהן" },
-  { key: "todo", label: "רשימת TODO", description: "רשימה עם וי, ממוינת לפי עדיפות" },
+  { key: "todo", label: "רשימה", description: "רשימה עם וי, לפי זמן" },
   { key: "calendar", label: "לוח שנה", description: "חודש שלם, כל משימה על תאריך היעד שלה" },
 ];
 
