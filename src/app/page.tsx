@@ -1,5 +1,5 @@
-import { DashboardView } from "@/components/DashboardView";
+import { TodayView } from "@/components/TodayView";
 
 export default function Page() {
-  return <DashboardView />;
+  return <TodayView />;
 }

@@ -26,9 +26,9 @@ export function SpaceView({ id }: { id: number }) {
   if (!space) {
     return (
       <div className="mx-auto mt-20 max-w-sm rounded-2xl border border-line bg-surface p-8 text-center">
-        <p className="mb-4 font-medium">המרחב לא נמצא</p>
+        <p className="mb-4 font-medium">התחום לא נמצא</p>
         <Link href="/" className="text-primary hover:underline">
-          חזרה לדשבורד
+          חזרה להיום
         </Link>
       </div>
     );
@@ -48,7 +48,7 @@ export function SpaceView({ id }: { id: number }) {
           <button
             onClick={() => openSpaceDialog({ mode: "edit", id: space.id })}
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
-            aria-label="עריכת מרחב"
+            aria-label="עריכת תחום"
           >
             <Pencil size={16} />
           </button>

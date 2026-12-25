@@ -1,5 +1,4 @@
 import { PRIORITY_MAP, isOpenTask } from "./constants";
-import { addDays, todayISO } from "./dates";
 import type { Task } from "./types";
 
 /**
@@ -44,20 +43,4 @@ export function focusQueue(tasks: Task[], today: string, covered?: Set<number> |
         dueKey(a).localeCompare(dueKey(b)) ||
         a.id - b.id,
     );
-}
-
-/**
- * Days in a row (Israel time) with at least one task done, counting back from today.
- * A day that has not had a completion yet does not break the streak until it is over.
- */
-export function completionStreak(tasks: Task[], today: string): number {
-  const days = new Set<string>();
-  for (const t of tasks) if (t.status === "done" && t.completed_at) days.add(todayISO(new Date(t.completed_at)));
-  let d = days.has(today) ? today : addDays(today, -1);
-  let n = 0;
-  while (days.has(d)) {
-    n++;
-    d = addDays(d, -1);
-  }
-  return n;
 }

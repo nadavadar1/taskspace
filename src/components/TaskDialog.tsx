@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Loader2, Repeat, Trash2 } from "lucide-react";
 import { ChecklistEditor } from "./Checklist";
+import { ClaudeOpener } from "./ClaudeChip";
 import { useData } from "./DataProvider";
 import { Modal, StatusIcon, cn } from "./ui";
 import { PRIORITIES, STATUSES, isClosed } from "@/lib/constants";
@@ -116,7 +117,7 @@ function TaskForm({ onClose }: { onClose: () => void }) {
       return;
     }
     if (!spaceId) {
-      toast("אין מרחב לשמירה. צור מרחב קודם.");
+      toast("אין תחום לשמירה. צריך ליצור תחום קודם");
       return;
     }
     const noteField = status === "not_done" ? { status_note: statusNote.trim() } : {};
@@ -254,8 +255,8 @@ function TaskForm({ onClose }: { onClose: () => void }) {
       <div className="space-y-5" ref={formRef}>
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="סוג">
           {[
-            { v: false, label: "✓ משימה", hint: "משהו לבצע ולסמן" },
-            { v: true, label: "📅 אירוע ביומן", hint: "מבחן, פגישה: רק להיערך" },
+            { v: false, label: "משימה", hint: "משהו לבצע ולסמן" },
+            { v: true, label: "אירוע ביומן", hint: "מבחן, פגישה: רק להיערך" },
           ].map((o) => (
             <button
               key={o.label}
@@ -292,77 +293,17 @@ function TaskForm({ onClose }: { onClose: () => void }) {
           />
         </div>
 
-        {!isEvent && (
-        <Field label="צעדים קטנים">
-          <ChecklistEditor items={checklist} onChange={setChecklist} />
-        </Field>
-        )}
+        {editing && !isEvent && <ClaudeOpener task={editing} />}
 
-        {!isEvent && (
-        <Field label="עדיפות">
-          <div className="grid grid-cols-4 gap-2">
-            {PRIORITIES.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setPriority(p.key)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-medium transition sm:py-2",
-                  priority === p.key ? "border-transparent text-white" : "border-line bg-surface text-slate-600 hover:bg-slate-50",
-                )}
-                style={priority === p.key ? { backgroundColor: p.color } : undefined}
-              >
-                {priority !== p.key && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />}
-                {p.label}
-              </button>
-            ))}
-          </div>
+        <Field label="פרטים">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={Math.min(10, Math.max(3, description.split("\n").reduce((n, l) => n + 1 + Math.floor(l.length / 38), 1)))}
+            placeholder="הערות, קישורים, מה חשוב לזכור..."
+            className="w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-indigo-100"
+          />
         </Field>
-        )}
-
-        {!isEvent && (
-        <Field label="סטטוס">
-          <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:grid sm:grid-cols-5">
-            {STATUSES.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                data-chosen={status === s.key}
-                onClick={() => setStatus(s.key)}
-                className={cn(
-                  "flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition sm:px-0 sm:py-2",
-                  status === s.key ? "bg-surface" : "border-line bg-surface text-slate-600 hover:bg-slate-50",
-                )}
-                style={
-                  status === s.key
-                    ? { borderColor: s.color, color: s.color, backgroundColor: `${s.color}14` }
-                    : undefined
-                }
-              >
-                <StatusIcon status={s.key} size={15} />
-                {s.label}
-              </button>
-            ))}
-          </div>
-          {status === "not_done" && (
-            <div className="mt-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
-              <label className="mb-1.5 block text-sm font-medium text-stone-700" htmlFor="status-note">
-                הערה: למה לא בוצעה?
-              </label>
-              <textarea
-                id="status-note"
-                autoFocus
-                value={statusNote}
-                onChange={(e) => setStatusNote(e.target.value)}
-                rows={2}
-                placeholder="למשל: לא רלוונטי יותר, יקר מדי, הקורס נדחה, אי אפשר לבצע כרגע..."
-                className="w-full resize-none rounded-xl border border-stone-200 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-indigo-100"
-              />
-              <p className="mt-1.5 text-xs text-muted">לא חובה: אפשר להשאיר ריק ולהוסיף אחר כך. ההערה מוצגת על המשימה.</p>
-            </div>
-          )}
-        </Field>
-        )}
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 [&>*]:min-w-0">
           <Field label={isEvent ? "תאריך ושעה" : "תאריך יעד"}>
@@ -396,7 +337,7 @@ function TaskForm({ onClose }: { onClose: () => void }) {
             </div>
             {due && dueTime && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-muted">🚗 לצאת לפני:</span>
+                <span className="text-xs text-muted">לצאת לפני:</span>
                 {([null, 15, 30, 45, 60] as const).map((m) => (
                   <button
                     key={String(m)}
@@ -513,7 +454,7 @@ function TaskForm({ onClose }: { onClose: () => void }) {
           </Field>
           )}
 
-          <Field label="מרחב">
+          <Field label="תחום">
             <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
               {spaces.map((s) => (
                 <button
@@ -534,6 +475,78 @@ function TaskForm({ onClose }: { onClose: () => void }) {
             </div>
           </Field>
         </div>
+
+        {!isEvent && (
+        <Field label="צעדים קטנים">
+          <ChecklistEditor items={checklist} onChange={setChecklist} />
+        </Field>
+        )}
+
+        {!isEvent && (
+        <Field label="עדיפות">
+          <div className="grid grid-cols-4 gap-2">
+            {PRIORITIES.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => setPriority(p.key)}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-medium transition sm:py-2",
+                  priority === p.key ? "border-transparent text-white" : "border-line bg-surface text-slate-600 hover:bg-slate-50",
+                )}
+                style={priority === p.key ? { backgroundColor: p.color } : undefined}
+              >
+                {priority !== p.key && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />}
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        )}
+
+        {!isEvent && (
+        <Field label="סטטוס">
+          <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:grid sm:grid-cols-5">
+            {STATUSES.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                data-chosen={status === s.key}
+                onClick={() => setStatus(s.key)}
+                className={cn(
+                  "flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition sm:px-0 sm:py-2",
+                  status === s.key ? "bg-surface" : "border-line bg-surface text-slate-600 hover:bg-slate-50",
+                )}
+                style={
+                  status === s.key
+                    ? { borderColor: s.color, color: s.color, backgroundColor: `${s.color}14` }
+                    : undefined
+                }
+              >
+                <StatusIcon status={s.key} size={15} />
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {status === "not_done" && (
+            <div className="mt-3 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+              <label className="mb-1.5 block text-sm font-medium text-stone-700" htmlFor="status-note">
+                הערה: למה לא בוצעה?
+              </label>
+              <textarea
+                id="status-note"
+                autoFocus
+                value={statusNote}
+                onChange={(e) => setStatusNote(e.target.value)}
+                rows={2}
+                placeholder="למשל: לא רלוונטי יותר, יקר מדי, הקורס נדחה, אי אפשר לבצע כרגע..."
+                className="w-full resize-none rounded-xl border border-stone-200 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-indigo-100"
+              />
+              <p className="mt-1.5 text-xs text-muted">לא חובה: אפשר להשאיר ריק ולהוסיף אחר כך. ההערה מוצגת על המשימה.</p>
+            </div>
+          )}
+        </Field>
+        )}
 
         <Field label="תזכורת">
           <div className={cn("rounded-2xl border p-3 transition", remOn && !done ? "border-amber-200 bg-amber-50/60" : "border-line")}>
@@ -632,15 +645,6 @@ function TaskForm({ onClose }: { onClose: () => void }) {
           </div>
         </Field>
 
-        <Field label="פרטים נוספים">
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            placeholder="הערות, קישורים, מה חשוב לזכור..."
-            className="w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-indigo-100"
-          />
-        </Field>
       </div>
     </Modal>
   );

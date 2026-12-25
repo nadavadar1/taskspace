@@ -3,8 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Clock, CornerDownLeft, Flag, Layers, Mic, Repeat, Sparkles, StickyNote, Wand2 } from "lucide-react";
 import { useData } from "./DataProvider";
-import { cn, useLocalChoice } from "./ui";
-import { useNowHM } from "./TodayPlan";
+import { cn, useLocalChoice, useNowHM } from "./ui";
 import { PRIORITY_MAP } from "@/lib/constants";
 import { formatShort, relativeLabel, shiftTime } from "@/lib/dates";
 import { KIND_LABEL, planPrep } from "@/lib/event-prep";
@@ -236,7 +235,7 @@ export function QuickAdd({
                   !!(parsed.space_id || spaceId) && !on && "hidden",
                 )}
                 style={on ? { backgroundColor: s.color } : undefined}
-                title={parsed.space_id ? "נקבע לפי # בטקסט" : "לחיצה בוחרת מרחב"}
+                title={parsed.space_id ? "נקבע לפי # בטקסט" : "לחיצה בוחרת תחום"}
               >
                 {on ? <Layers size={12} /> : <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />}
                 {s.name}
@@ -265,7 +264,7 @@ export function QuickAdd({
             {parsed.end_time ? ` עד ${parsed.end_time}` : ""}
             {plan.leave && parsed.due_time && (
               <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                🚗 לצאת ב-{shiftTime(parsed.due_time, -plan.leave)}
+                לצאת ב-{shiftTime(parsed.due_time, -plan.leave)}
               </span>
             )}
           </div>
@@ -318,7 +317,7 @@ export function QuickAdd({
         <p className="hidden items-center gap-1.5 px-2 pb-1 pt-1 text-[11px] text-muted sm:flex">
           <Sparkles size={12} className="shrink-0" />
           <span>
-            מבין לבד: היום / מחר / יום חמישי / 12.11, שעה (18:00), דחוף / חשוב, ״כל 3 ימים״, ו-#מרחב
+            מבין לבד: היום / מחר / יום חמישי / 12.11, שעה (18:00), דחוף / חשוב, ״כל 3 ימים״, ו-#תחום
           </span>
         </p>
       )}

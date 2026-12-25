@@ -21,7 +21,7 @@ export function DueLabel({ task, today, className }: { task: Task; today: string
       )}
     >
       {relativeLabel(task.due_date, today)}
-      {task.due_time && <span className="font-normal opacity-80">, {task.due_time}{task.end_time ? ` עד ${task.end_time}` : ""}</span>}
+      {task.due_time && <span className="font-normal opacity-80">{task.due_time}{task.end_time ? ` עד ${task.end_time}` : ""}</span>}
     </span>
   );
 }
@@ -61,7 +61,7 @@ export function TaskExtras({ task }: { task: Task }) {
           className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800"
           title={`צריך לצאת ${task.leave_min} דק׳ לפני`}
         >
-          🚗 לצאת ב-{leave}
+          לצאת ב-{leave}
         </span>
       )}
       {total > 0 && (

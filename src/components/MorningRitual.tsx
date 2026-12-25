@@ -3,40 +3,10 @@
 import { useState } from "react";
 import { ArrowLeft, Check, Sun, Trash2 } from "lucide-react";
 import { useData } from "./DataProvider";
-import { Modal, cn, useMounted } from "./ui";
-import { addDays, nowHHMM } from "@/lib/dates";
+import { Modal, cn } from "./ui";
+import { addDays } from "@/lib/dates";
 import { byClock } from "@/lib/day-plan";
 import type { Task } from "@/lib/types";
-
-const KEY = "ritual-day";
-const read = () => {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-};
-
-/** Opens by itself on the first visit of a morning (05:00–14:00), once a day. */
-export function useMorningRitual(): [boolean, (open: boolean) => void] {
-  const mounted = useMounted();
-  const { today } = useData();
-  const [state, setState] = useState<"auto" | "open" | "closed">("auto");
-  const hm = mounted ? nowHHMM() : "";
-  const auto = mounted && state === "auto" && read() !== today && hm >= "05:00" && hm < "14:00";
-  return [
-    state === "open" || auto,
-    (open) => {
-      if (!open)
-        try {
-          localStorage.setItem(KEY, today);
-        } catch {
-          /* it may open again on the next visit */
-        }
-      setState(open ? "open" : "closed");
-    },
-  ];
-}
 
 /**
  * A one-minute morning plan, three short steps: sort what is left from before (done / today / tomorrow /
@@ -68,7 +38,7 @@ export function MorningRitual({ open, onClose }: { open: boolean; onClose: () =>
       title={
         <span className="flex items-center gap-2">
           <Sun size={20} className="text-amber-500" />
-          בוקר טוב! דקה לתכנן את היום
+          לתכנן את היום
         </span>
       }
       footer={
@@ -82,7 +52,7 @@ export function MorningRitual({ open, onClose }: { open: boolean; onClose: () =>
             onClick={() => (last ? finish() : setStep((s) => s + 1))}
             className="ms-auto flex items-center gap-1.5 rounded-2xl bg-primary px-6 py-3 text-base font-bold text-white shadow-soft active:scale-95"
           >
-            {last ? "יאללה, מתחילים 💪" : "הלאה"}
+            {last ? "סיימתי לתכנן" : "הלאה"}
             {!last && <ArrowLeft size={18} />}
           </button>
         </div>

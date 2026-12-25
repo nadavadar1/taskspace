@@ -9,7 +9,6 @@
   --muted: #687083;
   --primary: #4f46e5;
   --primary-soft: #eef2ff;
-  --glow: rgba(99, 102, 241, 0.13);
   --shadow-color: 222 40% 30%;
   color-scheme: light;
 }
@@ -25,7 +24,6 @@
   --muted: #8f99ad;
   --primary: #6366f1;
   --primary-soft: #222652;
-  --glow: rgba(99, 102, 241, 0.16);
   --shadow-color: 0 0% 0%;
   color-scheme: dark;
 
@@ -52,6 +50,7 @@
   --color-red-600: #f05252;
   --color-red-700: #fca5a5;
   --color-amber-50: #33270e;
+  --color-amber-100: #45340f;
   --color-amber-200: #5c4516;
   --color-amber-600: #f5a524;
   --color-amber-800: #fcd34d;
@@ -74,7 +73,6 @@
   --muted: #8f99ad;
   --primary: #6366f1;
   --primary-soft: #222652;
-  --glow: rgba(99, 102, 241, 0.16);
   --shadow-color: 0 0% 0%;
   color-scheme: dark;
 
@@ -101,6 +99,7 @@
   --color-red-600: #f05252;
   --color-red-700: #fca5a5;
   --color-amber-50: #33270e;
+  --color-amber-100: #45340f;
   --color-amber-200: #5c4516;
   --color-amber-600: #f5a524;
   --color-amber-800: #fcd34d;
@@ -132,9 +131,7 @@ body {
 }
 
 body {
-  background:
-    radial-gradient(1100px 420px at 50% -160px, var(--glow), transparent 70%) no-repeat,
-    var(--bg);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-heebo), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -150,6 +147,24 @@ input,
 textarea,
 select {
   font-family: inherit;
+}
+
+/* the one-by-one review has its answers at the bottom: "ביטול" goes to the top so it never covers them */
+body:has([data-review]) [data-toasts] {
+  top: calc(1rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* taps answer at once (no wait for a double tap), and a long press never selects a button's label */
+a,
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 ::selection {

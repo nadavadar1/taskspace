@@ -102,7 +102,7 @@ function PasteSheet({ initial, onClose }: { initial: string; onClose: () => void
       />
       <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
         <Mic size={13} className="shrink-0 text-primary" />
-        שורה, משפט או ״/״ הם משימה נפרדת, וכל אחת נכנסת לבד למרחב המתאים. בנייד אפשר גם להכתיב עם המיקרופון במקלדת.
+        שורה, משפט או ״/״ הם משימה נפרדת, וכל אחת נכנסת לבד לתחום המתאים. בנייד אפשר גם להכתיב עם המיקרופון במקלדת.
       </p>
 
       <div className="mt-3 space-y-2">
@@ -120,7 +120,7 @@ function PasteSheet({ initial, onClose }: { initial: string; onClose: () => void
           ))}
         </Row>
         {spaces.length > 1 && (
-          <Row label="כשלא ברור לאיזה מרחב ←">
+          <Row label="כשלא ברור לאיזה תחום ←">
             {spaces.map((s) => (
               <Chip key={s.id} on={fallbackSpace === s.id} color={s.color} onClick={() => setSpaceKey(String(s.id))}>
                 {s.name}
@@ -181,7 +181,7 @@ function PasteSheet({ initial, onClose }: { initial: string; onClose: () => void
                   <select
                     value={t.space_id}
                     onChange={(e) => setMoved((m) => ({ ...m, [i]: Number(e.target.value) }))}
-                    aria-label={`מרחב של ${t.title}`}
+                    aria-label={`תחום של ${t.title}`}
                     className={cn("me-2 mt-2 max-w-[7.5rem] shrink-0 rounded-full border-0 py-1 ps-2 pe-6 text-xs font-bold text-white", off && "opacity-45")}
                     style={{ backgroundColor: space?.color ?? "var(--primary)" }}
                   >
@@ -197,7 +197,7 @@ function PasteSheet({ initial, onClose }: { initial: string; onClose: () => void
           })}
         </ul>
       )}
-      {items.length > 0 && <p className="mt-1.5 text-xs text-muted">לחיצה על משימה מוציאה אותה מהרשימה. לחיצה על המרחב שלה מעבירה אותה למרחב אחר.</p>}
+      {items.length > 0 && <p className="mt-1.5 text-xs text-muted">לחיצה על משימה מוציאה אותה מהרשימה. לחיצה על התחום שלה מעבירה אותה לתחום אחר.</p>}
     </Modal>
   );
 }
