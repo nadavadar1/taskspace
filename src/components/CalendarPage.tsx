@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useData } from "./DataProvider";
 import { CalendarView } from "./CalendarView";
 import { cn, useMounted } from "./ui";
@@ -49,11 +49,11 @@ export function CalendarPage() {
                 onClick={() => toggle(s.id)}
                 className={cn(
                   "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
-                  on ? "text-white" : "border-line bg-surface text-slate-500 hover:bg-slate-50",
+                  on ? "border-line bg-surface text-ink" : "border-transparent bg-slate-100 text-muted line-through",
                 )}
-                style={on ? { backgroundColor: s.color, borderColor: s.color } : undefined}
+                aria-pressed={on}
               >
-                {on ? <Check size={14} /> : <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />}
+                <span className={cn("h-2.5 w-2.5 rounded-full", !on && "opacity-40")} style={{ backgroundColor: s.color }} />
                 {s.name}
               </button>
             );

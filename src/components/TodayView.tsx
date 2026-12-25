@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, Clock, Pencil, Play, Plus, Star, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Clock, Shuffle, Pencil, Play, Plus, Star, Sun } from "lucide-react";
 import { useData } from "./DataProvider";
 import { ClaudeOpener } from "./ClaudeChip";
 import { MorningRitual } from "./MorningRitual";
+import { SuggestPlan } from "./SuggestPlan";
 import { RoutineCard, routinesNow } from "./RoutineCard";
 import { TaskExtras } from "./TaskCard";
 import { TaskRow } from "./TaskRow";
 import { cn, useMounted, useNowHM } from "./ui";
 import { byClock, nowTask } from "@/lib/day-plan";
 import { isMoment } from "@/lib/focus";
+import { DAY_MAX, suggestPlan } from "@/lib/suggest";
 import { HE_DAYS, addDays, dayOfWeek, formatLong, formatShort, shiftTime, todayISO } from "@/lib/dates";
 import type { Space, Task } from "@/lib/types";
 
@@ -370,9 +372,30 @@ function ComingDays({ open, spaceById }: { open: Task[]; spaceById: Map<number, 
   const mounted = useMounted();
   const [shown, setShown] = useState<string | null>(null);
   const total = tasks.filter(isTodo).length;
+  const [suggesting, setSuggesting] = useState(false);
+  const { moves, days, before } = useMemo(() => suggestPlan(tasks.filter(isTodo), tasks.filter((t) => t.is_event), today), [tasks, isTodo, today]);
+  const full = days.findIndex((_, i) => i < 6 && before[i] > DAY_MAX);
   return (
+    <>
     <aside className="mb-6 lg:sticky lg:top-20" aria-label="הימים הקרובים">
       <h2 className="mb-2 px-1 text-sm font-medium text-muted">הימים הקרובים</h2>
+      {moves.length > 0 && (
+        <button
+          onClick={() => setSuggesting(true)}
+          className="mb-2 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-start transition-colors hover:bg-slate-50 active:bg-slate-100"
+        >
+          <Shuffle size={18} className="shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">הצעה לסדר</span>
+            <span className="text-xs tabular-nums text-muted">
+              {full >= 0
+                ? `${full === 0 ? "מחר" : `ביום ${HE_DAYS[dayOfWeek(days[full])]}`} ${before[full]} דברים. אפשר לפזר`
+                : `${count(moves.length)} בלי תאריך, ויש להן מקום`}
+            </span>
+          </span>
+          <ChevronLeft size={17} className="text-muted" aria-hidden />
+        </button>
+      )}
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
         {Array.from({ length: 6 }, (_, i) => addDays(today, i + 1)).map((d, i) => {
           const list = [...tasks.filter((t) => t.is_event && t.due_date === d), ...open.filter((t) => t.due_date === d)].sort(byClock);
@@ -392,7 +415,7 @@ function ComingDays({ open, spaceById }: { open: Task[]; spaceById: Map<number, 
                     <span key={t.id} className="h-2 w-2 rounded-full" style={{ backgroundColor: spaceById.get(t.space_id)?.color }} />
                   ))}
                 </span>
-                <span className="tabular-nums text-muted">{list.length || "פנוי"}</span>
+                <span className={cn("tabular-nums", list.length > DAY_MAX ? "font-medium text-amber-600" : "text-muted")}>{list.length || "פנוי"}</span>
                 {list.length > 0 && <ChevronDown size={16} className={cn("text-muted transition-transform", on && "rotate-180")} aria-hidden />}
               </button>
               {on && (
@@ -413,5 +436,8 @@ function ComingDays({ open, spaceById }: { open: Task[]; spaceById: Map<number, 
         </Link>
       )}
     </aside>
+    {/* outside the sticky column, which would trap the window under the header */}
+    {suggesting && <SuggestPlan onClose={() => setSuggesting(false)} />}
+    </>
   );
 }

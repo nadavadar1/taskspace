@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { CalendarDays, KanbanSquare, ListChecks, Pencil, Plus } from "lucide-react";
+import { CalendarDays, KanbanSquare, ListChecks, Pencil } from "lucide-react";
 import { useData } from "./DataProvider";
 import { KanbanView } from "./KanbanView";
 import { TodoView } from "./TodoView";
@@ -18,7 +18,7 @@ const ICONS: Record<ViewType, React.ReactNode> = {
 };
 
 export function SpaceView({ id }: { id: number }) {
-  const { spaces, tasks, patchSpace, openNewTask, openSpaceDialog, isTodo } = useData();
+  const { spaces, tasks, patchSpace, openSpaceDialog, isTodo } = useData();
   const space = spaces.find((s) => s.id === id);
   const mounted = useMounted();
   const calendarSpaces = useMemo(() => (space ? [space] : []), [space]);
@@ -72,14 +72,6 @@ export function SpaceView({ id }: { id: number }) {
               </button>
             ))}
           </div>
-          <button
-            onClick={() => openNewTask({ space_id: space.id })}
-            className="hidden items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:brightness-110 sm:flex"
-            style={{ backgroundColor: space.color }}
-          >
-            <Plus size={16} />
-            משימה חדשה
-          </button>
         </div>
       </div>
 

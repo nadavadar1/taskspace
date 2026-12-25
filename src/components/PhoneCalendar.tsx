@@ -178,7 +178,7 @@ export function PhoneCalendar({ spaces }: { spaces: Space[] }) {
           {dayTasks.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">אין משימות ביום הזה</p>
           ) : (
-            dayTasks.map((t) => <TaskRow key={t.id} task={t} space={spaceById.get(t.space_id)} showSpace={multi} showPriority />)
+            dayTasks.map((t) => <TaskRow key={t.id} task={t} space={spaceById.get(t.space_id)} showSpace={multi} clock />)
           )}
         </div>
       </section>
