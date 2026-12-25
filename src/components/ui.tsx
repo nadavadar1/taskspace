@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { PRIORITY_MAP, STATUS_MAP } from "@/lib/constants";
+import { nowHHMM } from "@/lib/dates";
 import type { Priority, Status } from "@/lib/types";
 
 export function cn(...c: (string | false | null | undefined)[]) {
@@ -57,6 +58,17 @@ export function useLocalChoice<T extends string>(key: string, fallback: T, allow
 /** False during server rendering and hydration, true afterwards. Used for widgets whose generated ids differ between server and client (dnd-kit). */
 export function useMounted(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+/** The current Israel time, ticking every minute; "" before hydration so server and client agree. */
+export function useNowHM(): string {
+  const mounted = useMounted();
+  const [now, setNow] = useState(() => nowHHMM());
+  useEffect(() => {
+    const t = setInterval(() => setNow(nowHHMM()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return mounted ? now : "";
 }
 
 export function Modal({
@@ -191,7 +203,7 @@ export function Toasts({
 }) {
   if (!toasts.length) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:bottom-24">
+    <div data-toasts className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:bottom-24">
       {toasts.map((t) => (
         <div
           key={t.id}

@@ -180,7 +180,7 @@ function FocusInner() {
         <h1 className="mb-1 text-xl font-bold">אין משימות פתוחות</h1>
         <p className="mb-5 text-sm text-muted">הכול סגור. זמן טוב למנוחה.</p>
         <Link href="/" className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white">
-          חזרה לדשבורד
+          חזרה להיום
         </Link>
       </div>
     );

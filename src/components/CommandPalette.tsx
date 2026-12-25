@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, LayoutDashboard, Moon, Plus, Search, Sparkles, Sun, Target } from "lucide-react";
+import { CalendarDays, Home, Moon, Plus, Rows3, Search, Sparkles, Sun, Target, X } from "lucide-react";
 import { useData } from "./DataProvider";
 import { DueLabel } from "./TaskCard";
 import { Kbd, StatusIcon, cn, useTheme } from "./ui";
@@ -64,7 +64,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           norm(`${t.title} ${t.description} ${t.checklist.map((i) => i.text).join(" ")} ${t.status_note}`).includes(query),
         )
         .sort((a, b) => Number(isClosed(a.status)) - Number(isClosed(b.status)) || (a.due_date ?? "9").localeCompare(b.due_date ?? "9"))
-        .slice(0, 12);
+        .slice(0, 50); // shortcut: 50 rows, page it if a search ever needs more
       for (const t of matches) {
         const sp = spaceById.get(t.space_id);
         out.push({
@@ -95,7 +95,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       if (query && !norm(s.name).includes(query)) continue;
       out.push({
         key: `s${s.id}`,
-        group: "מרחבים",
+        group: "תחומים",
         icon: <span className="block h-3 w-3 rounded-full" style={{ backgroundColor: s.color }} />,
         label: s.name,
         hint: `${tasks.filter((t) => t.space_id === s.id && isTodo(t)).length} פתוחות`,
@@ -151,7 +151,8 @@ function Palette({ onClose }: { onClose: () => void }) {
       out.push(
         { key: "new", group: "פעולות", icon: <Plus size={16} />, label: "משימה חדשה", run: () => { onClose(); setQuickAddOpen(true); } },
         { key: "focus", group: "פעולות", icon: <Target size={16} />, label: "מצב פוקוס: משימה אחת בכל פעם", run: go("/focus") },
-        { key: "dash", group: "פעולות", icon: <LayoutDashboard size={16} />, label: "דשבורד", run: go("/") },
+        { key: "dash", group: "פעולות", icon: <Home size={16} />, label: "היום", run: go("/") },
+        { key: "all", group: "פעולות", icon: <Rows3 size={16} />, label: "הכול: כל המשימות הפתוחות", run: go("/all") },
         { key: "cal", group: "פעולות", icon: <CalendarDays size={16} />, label: "יומן", run: go("/calendar") },
         {
           key: "theme",
@@ -206,11 +207,16 @@ function Palette({ onClose }: { onClose: () => void }) {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="חיפוש משימה, מרחב או פעולה..."
+            placeholder="חיפוש משימה, תחום או פעולה"
             className="min-w-0 flex-1 bg-transparent py-1 text-base outline-none placeholder:text-slate-400"
             aria-label="חיפוש"
           />
-          <Kbd>Esc</Kbd>
+          <button onClick={onClose} aria-label="סגירה" className="-me-2 flex h-10 min-w-10 shrink-0 items-center justify-center text-muted">
+            <X size={20} className="sm:hidden" />
+            <span className="hidden sm:inline">
+              <Kbd>Esc</Kbd>
+            </span>
+          </button>
         </div>
         <div ref={listRef} className="scroll-thin max-h-[min(60vh,480px)] overflow-y-auto p-2">
           {items.length === 0 && <p className="py-8 text-center text-sm text-muted">לא נמצא כלום</p>}

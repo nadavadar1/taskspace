@@ -63,7 +63,7 @@ function SpaceForm({ onClose, editingId }: { onClose: () => void; editingId?: nu
     <Modal
       open
       onClose={onClose}
-      title={editing ? "עריכת מרחב" : "מרחב חדש"}
+      title={editing ? "עריכת תחום" : "תחום חדש"}
       footer={
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -76,7 +76,7 @@ function SpaceForm({ onClose, editingId }: { onClose: () => void; editingId?: nu
                 )}
               >
                 <Trash2 size={15} />
-                {confirmDelete ? `למחוק גם ${taskCount} משימות?` : "מחיקת מרחב"}
+                {confirmDelete ? `למחוק גם ${taskCount} משימות?` : "מחיקת תחום"}
               </button>
             )}
           </div>
@@ -90,7 +90,7 @@ function SpaceForm({ onClose, editingId }: { onClose: () => void; editingId?: nu
               className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-medium text-white transition hover:bg-indigo-600 disabled:opacity-60"
             >
               {busy && <Loader2 size={14} className="animate-spin" />}
-              {editing ? "שמירה" : "יצירת מרחב"}
+              {editing ? "שמירה" : "יצירת תחום"}
             </button>
           </div>
         </div>
@@ -98,7 +98,7 @@ function SpaceForm({ onClose, editingId }: { onClose: () => void; editingId?: nu
     >
       <div className="space-y-5">
         <div>
-          <div className="mb-1.5 text-sm font-medium text-slate-700">שם המרחב</div>
+          <div className="mb-1.5 text-sm font-medium text-slate-700">שם התחום</div>
           <input
             autoFocus
             value={name}
@@ -147,7 +147,7 @@ function SpaceForm({ onClose, editingId }: { onClose: () => void; editingId?: nu
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted">אפשר להחליף תצוגה בכל רגע, גם אחרי שהמרחב נוצר.</p>
+          <p className="mt-2 text-xs text-muted">אפשר להחליף תצוגה בכל רגע, גם אחרי שהתחום נוצר.</p>
         </div>
       </div>
     </Modal>

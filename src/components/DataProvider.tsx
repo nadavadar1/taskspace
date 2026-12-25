@@ -380,7 +380,7 @@ export function DataProvider({
         setSpaces((s) => [...s, space]);
         return space;
       } catch (e) {
-        toast(e instanceof Error ? e.message : "יצירת המרחב נכשלה");
+        toast(e instanceof Error ? e.message : "יצירת התחום נכשלה");
         return null;
       }
     },

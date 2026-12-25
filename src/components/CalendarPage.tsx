@@ -26,7 +26,7 @@ export function CalendarPage() {
       <div className="mb-5 hidden flex-wrap items-end justify-between gap-3 sm:flex">
         <div>
           <h1 className="text-2xl font-bold">יומן</h1>
-          <p className="text-sm text-muted">כל המרחבים ביחד, כל אחד בצבע שלו</p>
+          <p className="text-sm text-muted">כל התחומים ביחד, כל אחד בצבע שלו</p>
         </div>
         <button
           onClick={() => openNewTask({ is_event: true })}
@@ -63,7 +63,7 @@ export function CalendarPage() {
 
       {shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-300 bg-surface py-10 text-center text-sm text-muted">
-          {spaces.length ? "בחר לפחות מרחב אחד כדי לראות אותו ביומן." : "אין עדיין מרחבים. צור את הראשון מהסרגל למעלה."}
+          {spaces.length ? "צריך לבחור לפחות תחום אחד כדי לראות אותו ביומן" : "אין עדיין תחומים. יוצרים את הראשון במסך הכול"}
         </p>
       ) : (
         // dnd-kit generates ids that differ between server and client, so render after hydration

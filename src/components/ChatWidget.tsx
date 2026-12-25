@@ -121,7 +121,7 @@ export function ChatWidget() {
   }, [override, autoScope, spaces]);
 
   const scopeSpace = scope.type === "space" ? spaces.find((s) => s.id === scope.spaceId) : undefined;
-  const scopeLabel = scopeSpace ? scopeSpace.name : "כל המרחבים";
+  const scopeLabel = scopeSpace ? scopeSpace.name : "כל התחומים";
   const isManual = override !== null;
 
   useEffect(() => {
@@ -230,18 +230,6 @@ export function ChatWidget() {
 
   return (
     <>
-      {/* floating launcher */}
-      {!chatOpen && (
-        <button
-          onClick={() => setChatOpen(true)}
-          className="anim-pop group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 hidden items-center gap-2.5 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 py-3.5 pe-5 ps-4 text-white shadow-lift transition hover:scale-[1.03] sm:flex"
-          aria-label="פתיחת צ'אט עם הסוכן"
-        >
-          <Sparkles size={22} />
-          <span className="text-sm font-bold">שאל את הסוכן</span>
-        </button>
-      )}
-
       {/* panel */}
       {chatOpen && (
         <div
@@ -308,7 +296,7 @@ export function ChatWidget() {
               {pickerOpen && (
                 <div className="anim-pop absolute inset-x-0 top-full z-10 mt-1.5 overflow-hidden rounded-xl bg-surface py-1 text-ink shadow-xl">
                   <ScopeOption
-                    label="כל המרחבים"
+                    label="כל התחומים"
                     color="#6366f1"
                     active={scope.type === "all"}
                     onClick={() => {

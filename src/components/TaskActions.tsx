@@ -138,7 +138,7 @@ export function TaskActionsSheet() {
         )}
 
         {spaces.length > 1 && (
-          <Group label="מרחב">
+          <Group label="תחום">
             {spaces.map((s) => (
               <Chip
                 key={s.id}
